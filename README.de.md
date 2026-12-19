@@ -121,6 +121,20 @@ npm run dist:win     # Installer + portable .exe (am besten unter Windows bauen)
 npm run dist:mac     # .dmg (nur unter macOS)
 ```
 
+### UI-Tests
+
+```bash
+npm test               # startet die App mehrmals und bedient sie automatisch
+npm run test:report    # HTML-Bericht des letzten Laufs öffnen (nach Fehlern)
+```
+
+Die Tests in `tests/ui` nutzen [Playwright](https://playwright.dev/) und steuern die echte Electron-App:
+Navigation, Lektionen samt Tippfehlern, Punkte und Geist, Freischalten, eigene Texte, Funkenregen,
+Bosskampf, Sprachumschaltung und Einstellungen. Jeder Test startet die App mit einem eigenen, leeren
+Datenordner (`GLUTFINGER_USER_DATA`). Dein Fortschritt bleibt unberührt, und im Testbetrieb gibt die App
+keine HID-Geräte frei, eine angeschlossene Tastatur wird also nie angesteuert. Die Tastenanschläge werden im
+Fenster als `keydown` ausgelöst und hängen deshalb nicht vom Tastaturlayout des Rechners ab.
+
 ### So funktioniert die LED-Ausgabe
 
 In `src/led.js` beschreibt die App nur „welche Taste in welcher Farbe“, Treiber setzen das um –
@@ -135,7 +149,7 @@ Das Protokoll stammt aus einem Mitschnitt von ANVIL Forge (`tools/forge-mitschni
 
 ### CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): Bei jedem Push und Pull Request auf `main` werden die Abhängigkeiten installiert und alle Skripte auf Syntaxfehler geprüft.
+- **CI** (`.github/workflows/ci.yml`): Bei jedem Push und Pull Request auf `main` werden die Abhängigkeiten installiert, alle Skripte auf Syntaxfehler geprüft und die UI-Tests ausgeführt (unter Linux mit virtuellem Bildschirm). Schlägt ein Test fehl, hängt der Bericht mit Screenshots am Workflow-Lauf.
 - **Release** (`.github/workflows/release.yml`): Ein Tag `v*` baut die App für Windows (Installer + portable), Linux (AppImage + deb) und macOS (dmg, Intel + Apple Silicon)
   und legt ein GitHub-Release mit allen Dateien an. Die Version kommt aus dem Tag, Tags mit Bindestrich (z. B. `v0.2.0-beta.1`) werden Vorabversionen.
 

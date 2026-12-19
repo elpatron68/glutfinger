@@ -121,6 +121,20 @@ npm run dist:win     # installer + portable .exe (best built on Windows)
 npm run dist:mac     # .dmg (macOS only)
 ```
 
+### UI tests
+
+```bash
+npm test               # launches the app several times and drives it automatically
+npm run test:report    # open the HTML report of the last run (after failures)
+```
+
+The tests in `tests/ui` use [Playwright](https://playwright.dev/) to drive the real Electron app:
+navigation, lessons including typos, points and the ghost, unlocking, custom texts, Spark Rain,
+boss fights, language switching and settings. Each test launches the app with its own empty data folder
+(`GLUTFINGER_USER_DATA`). Your progress is left untouched, and in test mode the app grants no HID devices,
+so a connected keyboard is never driven. Keystrokes are dispatched as `keydown` events inside the window,
+so they don't depend on the keyboard layout of the machine.
+
 ### How the LED output works
 
 In `src/led.js`, the app only describes "which key in which colour"; drivers take care of the rest –
@@ -135,7 +149,7 @@ The protocol was reverse-engineered from a capture of ANVIL Forge (`tools/forge-
 
 ### CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): on every push and pull request to `main`, dependencies are installed and all scripts are checked for syntax errors.
+- **CI** (`.github/workflows/ci.yml`): on every push and pull request to `main`, dependencies are installed, all scripts are checked for syntax errors and the UI tests are run (on Linux with a virtual display). If a test fails, the report including screenshots is attached to the workflow run.
 - **Release** (`.github/workflows/release.yml`): pushing a `v*` tag builds the app for Windows (installer + portable), Linux (AppImage + deb) and macOS (dmg, Intel + Apple Silicon)
   and creates a GitHub release with all files attached. The version is taken from the tag; tags containing a hyphen (e.g. `v0.2.0-beta.1`) become pre-releases.
 

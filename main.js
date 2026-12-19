@@ -3,12 +3,19 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
+// --- Testbetrieb ---------------------------------------------------------------
+// Die UI-Tests (tests/ui) starten die App mit einem eigenen, leeren Datenordner,
+// damit dein echter Fortschritt weder gelesen noch verändert wird.
+const TEST_USER_DATA = process.env.GLUTFINGER_USER_DATA;
+if (TEST_USER_DATA) app.setPath('userData', TEST_USER_DATA);
+
 // --- Datenübernahme nach der Umbenennung -------------------------------------
 // Bis v0.1.1 hieß die App "ANVIL Trainer". Electron legt die Daten (localStorage,
 // HID-Freigaben) in einem Ordner mit dem App-Namen ab. Beim ersten Start unter dem
 // neuen Namen kopieren wir den alten Ordner, damit der Fortschritt erhalten bleibt.
 // Die localStorage-Schlüssel ('anvil-trainer-v1' usw.) bleiben deshalb unverändert.
 (function migrateUserData() {
+  if (TEST_USER_DATA) return;
   try {
     const target = app.getPath('userData');
     const legacy = path.join(app.getPath('appData'), 'ANVIL Trainer');
@@ -107,8 +114,9 @@ function createWindow() {
       finish();
     }
   });
-  ses.setPermissionCheckHandler((_wc, permission) => permission === 'hid' || permission === 'usb');
-  ses.setDevicePermissionHandler((details) => details.deviceType === 'hid');
+  // Im Testbetrieb kein HID-Zugriff – die Tests sollen nie eine echte Tastatur ansteuern.
+  ses.setPermissionCheckHandler((_wc, permission) => !TEST_USER_DATA && (permission === 'hid' || permission === 'usb'));
+  ses.setDevicePermissionHandler((details) => !TEST_USER_DATA && details.deviceType === 'hid');
 
   // Open external links in the default browser
   win.webContents.setWindowOpenHandler(({ url }) => {
