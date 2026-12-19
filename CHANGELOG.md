@@ -3,6 +3,14 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.2] – 2026-12-19
+
+- Links auf das umbenannte Repository elpatron68/glutfinger umstellen ([a470984](https://github.com/elpatron68/glutfinger/commit/a470984))
+- App in Glutfinger umbenennen ([32d919e](https://github.com/elpatron68/glutfinger/commit/32d919e))
+- Fingernamen direkt in layout.js uebersetzen ([af097f4](https://github.com/elpatron68/glutfinger/commit/af097f4))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.1...v0.1.2)
+
 ## [v0.1.1] – 2026-12-19
 
 - App und README zweisprachig (Deutsch/Englisch) ([51c2cd6](https://github.com/elpatron68/glutfinger/commit/51c2cd6))
