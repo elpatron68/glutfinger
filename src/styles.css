@@ -69,6 +69,18 @@ main.fill { display: flex; flex-direction: column; }
 .hud b { color: var(--text); font-size: 20px; display: block; letter-spacing: 0; }
 .combo b { color: var(--accent2); }
 .combo.hot b { color: var(--accent); text-shadow: 0 0 12px var(--accent); }
+.pts b small { font-size: 12px; color: var(--accent2); }
+.ghostHud b { color: #9aa4ff; }
+.ghostHud.ahead b { color: var(--ok); }
+.ghostHud.behind b { color: var(--bad); }
+.typing span.ghost { outline: 2px dashed rgba(154, 164, 255, .75); outline-offset: 1px; }
+.card.score .big { font-size: 44px; font-weight: 700; color: var(--accent2); line-height: 1.1; }
+table.hs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+table.hs th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 4px 8px; }
+table.hs td { padding: 5px 8px; border-top: 1px solid var(--line); }
+table.hs tr.me td { background: rgba(255, 90, 31, .14); }
+table.hs.click tr[data-hs] { cursor: pointer; }
+table.hs.click tr[data-hs]:hover td { background: var(--panel2); }
 
 /* Keyboard */
 .kbwrap { padding: 10px 0 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; }

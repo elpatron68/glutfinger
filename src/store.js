@@ -24,7 +24,13 @@ export const ACHIEVEMENTS = [
   { id: 'home', icon: '🏠', title: 'Zuhause', desc: 'Grundreihe gemeistert (3 Sterne)' },
   { id: 'allstars', icon: '⭐', title: 'Sternenschmied', desc: 'Alle Lektionen mit 3 Sternen' },
   { id: 'game500', icon: '🎯', title: 'Funkenfänger', desc: '500 Punkte im Funkenregen' },
+  { id: 'ghost', icon: '👻', title: 'Über den eigenen Schatten', desc: 'Den eigenen Geist geschlagen' },
+  { id: 'score5k', icon: '🏅', title: 'Gut geschmiedet', desc: '5.000 Punkte in einer Runde' },
+  { id: 'score10k', icon: '🏆', title: 'Meisterstück', desc: '10.000 Punkte in einer Runde' },
 ];
+
+// Einträge pro Bestenliste
+export const HIGHSCORE_MAX = 10;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -37,11 +43,13 @@ function defaults() {
     achievements: {},
     streak: { last: null, count: 0 },
     gameHigh: 0,
-    settings: { led: true, fingerColors: true, sound: true, dailyGoal: 10 },
+    settings: { led: true, fingerColors: true, sound: true, dailyGoal: 10, ghost: true },
     minutesToday: { date: today(), ms: 0 },
     keyDaily: {}, // 'YYYY-MM-DD' -> { char: [hits, misses, totalMs] }
     customTexts: [], // { id, title, text, pos }
     code: {}, // levelIdx -> { bestWpm, bestAcc }
+    scores: {}, // Modus -> [{ score, wpm, acc, combo, date }] absteigend, max. HIGHSCORE_MAX
+    ghosts: {}, // Modus -> { score, len, t: [ms je getipptem Zeichen] } – Zeitverlauf der besten Runde
   };
 }
 
@@ -110,6 +118,26 @@ export const store = {
     for (const old of days.slice(0, Math.max(0, days.length - 180))) delete this.data.keyDaily[old];
     this.data.minutesToday.ms += ms;
   },
+
+  // Trägt eine Runde in die Bestenliste ein. Liefert den Platz (1 = Bestwert) oder 0, wenn sie nicht hineinkommt.
+  addScore(mode, entry, timeline) {
+    const list = (this.data.scores ||= {})[mode] ||= [];
+    list.push(entry);
+    list.sort((a, b) => b.score - a.score);
+    list.length = Math.min(list.length, HIGHSCORE_MAX);
+    const place = list.indexOf(entry) + 1;
+    // Geist = Zeitverlauf der schnellsten Runde dieses Modus (geringste Zeit pro Zeichen).
+    // Gemessen wird das Tempo, nicht die Punkte, weil die Texte unterschiedlich lang sind.
+    if (timeline?.length >= 10) {
+      const pace = timeline[timeline.length - 1] / timeline.length;
+      const g = (this.data.ghosts ||= {})[mode];
+      const gPace = g ? g.t[g.t.length - 1] / g.len : Infinity;
+      if (pace < gPace) this.data.ghosts[mode] = { wpm: entry.wpm, len: timeline.length, t: timeline };
+    }
+    return place;
+  },
+
+  ghost(mode) { return this.data.ghosts?.[mode] || null; },
 
   unlock(id) {
     if (this.data.achievements[id]) return null;

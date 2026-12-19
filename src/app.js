@@ -120,6 +120,22 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Tipp-Session ----------
+// ---------- Punkte ----------
+// Jeder Treffer bringt 10 Punkte × Combo-Faktor (alle 10 Zeichen ohne Fehler +0,1, höchstens ×3).
+// Ein Fehler kostet 20 Punkte. Am Ende wird mit dem Tempofaktor (WPM / 25, zwischen 0,5 und 3) multipliziert.
+const comboMult = (combo) => 1 + Math.min(20, Math.floor(combo / 10)) / 10;
+const tempoFactor = (wpm) => Math.round(Math.min(3, Math.max(0.5, wpm / 25)) * 100) / 100;
+const fmt = (n) => n.toLocaleString('de-DE');
+const ghostOn = (mode) => !!(mode && store.data.settings.ghost !== false && store.ghost(mode));
+
+// Lesbarer Name einer Bestenliste
+function modeLabel(mode) {
+  const [kind, id] = mode.split(':');
+  if (kind === 'lesson') { const i = LESSONS.findIndex((l) => l.id === id); return i < 0 ? id : `${i + 1}. ${LESSONS[i].title}`; }
+  if (kind === 'code') return CODE_LEVELS[+id] ? `Code ${+id + 1}: ${CODE_LEVELS[+id].title}` : mode;
+  return { weak: 'Schwachstellen-Training', custom: 'Eigene Texte' }[kind] || mode;
+}
+
 class Session {
   constructor({ text, onDone, mode }) {
     this.text = text;
@@ -129,14 +145,57 @@ class Session {
     this.combo = 0;
     this.maxCombo = 0;
     this.xp = 0;
+    this.points = 0;
+    this.timeline = []; // ms seit Start, je getipptem Zeichen – wird zum Geist der nächsten Runden
     this.start = null;
     this.last = null;
+    this.done = false;
     this.onDone = onDone;
     this.mode = mode;
+    this.box = $('#typing');
+    this.ghost = ghostOn(mode) ? store.ghost(mode) : null;
+    this.gIdx = 0;
+    if (this.ghost) this._ghostLoop();
   }
   get elapsed() { return this.start ? (performance.now() - this.start) / 1000 : 0; }
   get wpm() { const m = this.elapsed / 60; return m > 0 ? Math.round(this.i / 5 / m) : 0; }
   get acc() { return this.i + this.errors === 0 ? 100 : Math.round((this.i / (this.i + this.errors)) * 100); }
+
+  // Position des Geists im aktuellen Text. Der Text ist meist neu generiert und kann anders lang sein,
+  // deshalb wird der Fortschritt des Geists anteilig übertragen.
+  ghostIndex() {
+    if (!this.ghost || !this.start) return 0;
+    const t = performance.now() - this.start;
+    const g = this.ghost.t;
+    let lo = 0, hi = g.length; // Anzahl der Einträge ≤ t
+    while (lo < hi) { const m = (lo + hi) >> 1; if (g[m] <= t) lo = m + 1; else hi = m; }
+    return Math.min(this.text.length, Math.floor((lo / this.ghost.len) * this.text.length));
+  }
+
+  _ghostLoop() {
+    const tick = () => {
+      if (this.done || !this.box?.isConnected) return;
+      this._renderGhost();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  _renderGhost() {
+    if (!this.ghost) return;
+    const n = this.ghostIndex();
+    if (n !== this.gIdx) {
+      this.box.children[this.gIdx]?.classList.remove('ghost');
+      this.gIdx = n;
+      this.box.children[n]?.classList.add('ghost');
+    }
+    const el = $('#hGhost');
+    if (!el) return;
+    const d = this.i - n;
+    el.textContent = n >= this.text.length && d < 0 ? 'im Ziel' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d);
+    el.parentElement.classList.toggle('ahead', d > 0);
+    el.parentElement.classList.toggle('behind', d < 0);
+  }
 
   key(e) {
     const ch = charFromEvent(e);
@@ -151,6 +210,8 @@ class Session {
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.xp += 1 + Math.min(4, Math.floor(this.combo / 25));
+      this.points += Math.round(10 * comboMult(this.combo));
+      this.timeline.push(Math.round(now - this.start));
       if (this.combo === 50) unlock('combo50');
       if (this.combo === 200) unlock('combo200');
       beep(this.combo % 25 === 0 ? 1200 : 520, 0.03, 0.02);
@@ -159,6 +220,7 @@ class Session {
       this.errors++;
       this.errAt.add(this.i);
       this.combo = 0;
+      this.points = Math.max(0, this.points - 20);
       leds.flash([e.code], '#ff2020', 220);
       beep(140, 0.12, 0.05);
     }
@@ -170,27 +232,40 @@ class Session {
     const box = $('#typing');
     if (!box) return;
     box.innerHTML = [...this.text].map((c, j) => {
-      const cls = j < this.i ? (this.errAt.has(j) ? 'done err' : 'done') : j === this.i ? 'cur' : '';
+      let cls = j < this.i ? (this.errAt.has(j) ? 'done err' : 'done') : j === this.i ? 'cur' : '';
+      if (this.ghost && j === this.gIdx) cls += ' ghost';
       return `<span class="${cls}">${c === ' ' ? '&nbsp;' : htmlChar(c)}</span>`;
     }).join('');
     $('#hWpm').textContent = this.wpm;
     $('#hAcc').textContent = this.acc + ' %';
     $('#hCombo').textContent = '×' + this.combo;
     $('#hCombo').parentElement.classList.toggle('hot', this.combo >= 50);
+    $('#hPts').textContent = fmt(this.points);
+    $('#hMult').textContent = '×' + comboMult(this.combo).toFixed(1).replace('.', ',');
     $('#hXp').textContent = '+' + this.xp;
+    this._renderGhost();
     showTarget(this.text[this.i]);
   }
 
   finish() {
+    this.done = true;
     activeHandler = null;
     showTarget(null);
     const ms = this.elapsed * 1000;
     store.touchStreak(ms);
-    this.onDone({ wpm: this.wpm, acc: this.acc, xp: this.xp, maxCombo: this.maxCombo, errors: this.errors, ms });
+    const wpm = this.wpm;
+    const tempo = tempoFactor(wpm);
+    this.onDone({
+      wpm, acc: this.acc, xp: this.xp, maxCombo: this.maxCombo, errors: this.errors, ms,
+      mode: this.mode, points: this.points, tempo, score: Math.round(this.points * tempo),
+      timeline: this.timeline,
+      // Geist geschlagen = vor ihm im Ziel
+      ghost: this.ghost ? (this.ghostIndex() < this.text.length ? 'won' : 'lost') : null,
+    });
   }
 }
 
-function typingScreen(title, subtitle, text, onDone, back) {
+function typingScreen(title, subtitle, text, onDone, back, mode) {
   kbWrap.classList.remove('hidden');
   view.innerHTML = `
     <div class="row" style="justify-content:space-between">
@@ -199,11 +274,15 @@ function typingScreen(title, subtitle, text, onDone, back) {
     </div>
     <div class="hud">
       <div>WPM<b id="hWpm">0</b></div><div>Genauigkeit<b id="hAcc">100 %</b></div>
-      <div class="combo">Combo<b id="hCombo">×0</b></div><div>XP<b id="hXp">+0</b></div>
+      <div class="combo">Combo<b id="hCombo">×0</b></div>
+      <div class="pts">Punkte<b><span id="hPts">0</span> <small id="hMult">×1,0</small></b></div>
+      ${ghostOn(mode) ? '<div class="ghostHud">Geist<b id="hGhost">±0</b></div>' : ''}
+      <div>XP<b id="hXp">+0</b></div>
     </div>
     <div class="typing" id="typing"></div>
-    <p class="muted" style="font-size:12px">Einfach lostippen – der Timer startet mit dem ersten Anschlag. Esc bricht ab.</p>`;
-  const s = new Session({ text, onDone });
+    <p class="muted" style="font-size:12px">Einfach lostippen – der Timer startet mit dem ersten Anschlag. Esc bricht ab.
+    ${ghostOn(mode) ? `Der gestrichelte Rahmen ist dein Geist: deine bisher schnellste Runde (${store.ghost(mode).wpm ?? '?'} WPM).` : ''}</p>`;
+  const s = new Session({ text, onDone, mode });
   s.render();
   activeHandler = (e) => { if (e.key === 'Escape') { activeHandler = null; showTarget(null); back(); return; } s.key(e); };
   $('#back').onclick = () => { activeHandler = null; showTarget(null); back(); };
@@ -229,11 +308,60 @@ function checkGlobalAchievements(r) {
   if (store.data.streak.count >= 7) unlock('streak7');
 }
 
+// Bestenliste einer Runde als Tabelle, die aktuelle Runde hervorgehoben
+function highscoreTable(mode, mark) {
+  const list = store.data.scores?.[mode] || [];
+  if (!list.length) return '<p class="muted">Noch keine Einträge.</p>';
+  return `<table class="hs"><tr><th>#</th><th>Punkte</th><th>WPM</th><th>Genauigkeit</th><th>Combo</th><th>Datum</th></tr>
+    ${list.map((e, i) => `<tr class="${e === mark ? 'me' : ''}"><td>${i + 1}</td><td><b>${fmt(e.score)}</b></td><td>${e.wpm}</td><td>${e.acc} %</td>
+      <td>×${e.combo}</td><td>${new Date(e.date).toLocaleDateString('de-DE')}</td></tr>`).join('')}</table>`;
+}
+
+// Bestwert jeder Trainingsart; ein Klick auf eine Zeile zeigt die ganze Liste
+function highscoreOverview() {
+  const order = [...LESSONS.map((l) => `lesson:${l.id}`), ...CODE_LEVELS.map((_, i) => `code:${i}`), 'weak', 'custom'];
+  const modes = order.filter((m) => store.data.scores?.[m]?.length);
+  const game = store.data.gameHigh ? `<p class="muted" style="margin-top:10px">Funkenregen: <b>${fmt(store.data.gameHigh)}</b> Punkte</p>` : '';
+  if (!modes.length) return '<p class="muted">Noch keine Punkte – schließ eine Lektion ab, dann erscheint hier dein Bestwert.</p>' + game;
+  return `<table class="hs click"><tr><th>Training</th><th>Bestwert</th><th>WPM</th><th>Genauigkeit</th><th>Runden</th></tr>
+    ${modes.map((m) => { const b = store.data.scores[m][0]; return `<tr data-hs="${m}"><td>${modeLabel(m)}</td><td><b>${fmt(b.score)}</b></td>
+      <td>${b.wpm}</td><td>${b.acc} %</td><td>${store.data.scores[m].length}</td></tr>`; }).join('')}</table>
+    <div id="hsDetail"></div>${game}`;
+}
+
+// Punkte eintragen, Achievements prüfen und die Punkte-Karte für das Ergebnis bauen
+function scoreResult(r) {
+  if (!r.mode || r.score == null) return '';
+  const prevBest = store.data.scores?.[r.mode]?.[0]?.score || 0;
+  const entry = { score: r.score, wpm: r.wpm, acc: r.acc, combo: r.maxCombo, date: Date.now() };
+  const place = store.addScore(r.mode, entry, r.timeline);
+  if (r.ghost === 'won') unlock('ghost');
+  if (r.score >= 5000) unlock('score5k');
+  if (r.score >= 10000) unlock('score10k');
+  store.save();
+  if (place === 1 && prevBest > 0) { toast('🏆 Neuer Rekord!', `${fmt(r.score)} Punkte – vorher ${fmt(prevBest)}`); beep(880, 0.1, 0.05); setTimeout(() => beep(1320, 0.15, 0.05), 110); }
+  const ghostMsg = r.ghost === 'won' ? '<b style="color:var(--ok)">👻 Geist geschlagen – du warst vor ihm im Ziel!</b>'
+    : r.ghost === 'lost' ? '<span class="muted">👻 Der Geist war schneller im Ziel.</span>' : '';
+  const placeMsg = place === 1 ? (prevBest ? '🏆 Neuer Rekord!' : '🏆 Erster Eintrag – ab der nächsten Runde läuft dein Geist mit.')
+    : place ? `Platz ${place} der Bestenliste` : `Nicht in den Top ${store.data.scores[r.mode].length}`;
+  return `<div class="card score">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div><div class="caps muted" style="font-size:11px">Punkte</div><div class="big">${fmt(r.score)}</div>
+          <div class="muted" style="font-size:12px">${fmt(r.points)} Trefferpunkte × ${r.tempo.toFixed(2).replace('.', ',')} Tempofaktor</div></div>
+        <div style="text-align:right"><div style="font-size:18px">${placeMsg}</div>${ghostMsg}</div>
+      </div>
+      <h3 style="margin-top:16px">Bestenliste: ${modeLabel(r.mode)}</h3>
+      ${highscoreTable(r.mode, entry)}
+    </div>`;
+}
+
 function resultScreen(title, r, extraHtml, again, next) {
   kbWrap.classList.add('hidden');
+  const scoreHtml = scoreResult(r);
   view.innerHTML = `
     <h1>${title}</h1><h2>Ergebnis</h2>
-    <div class="grid g4">
+    ${scoreHtml}
+    <div class="grid g4" style="margin-top:16px">
       <div class="card stat"><div class="v">${r.wpm}</div><div class="l">Wörter / Min</div></div>
       <div class="card stat"><div class="v">${r.acc} %</div><div class="l">Genauigkeit</div></div>
       <div class="card stat"><div class="v">×${r.maxCombo}</div><div class="l">Beste Combo</div></div>
@@ -278,7 +406,7 @@ function startLesson(idx) {
       Bonus: +${bonus} XP</p></div>`;
     const hasNext = idx + 1 < LESSONS.length && lessonUnlocked(idx + 1);
     resultScreen(L.title, r, extra, () => startLesson(idx), hasNext ? () => startLesson(idx + 1) : null);
-  }, () => go('lessons'));
+  }, () => go('lessons'), `lesson:${L.id}`);
 }
 
 function startWeakTraining() {
@@ -289,7 +417,7 @@ function startWeakTraining() {
     checkGlobalAchievements(r);
     store.save(); renderRank();
     resultScreen('Schwachstellen-Training', r, '', startWeakTraining);
-  }, () => go('home'));
+  }, () => go('home'), 'weak');
 }
 
 // ---------- Code-Schmiede ----------
@@ -303,7 +431,7 @@ function startCode(i) {
     checkGlobalAchievements(r);
     store.save(); renderRank();
     resultScreen(`Code ${i + 1}: ${L.title}`, r, '', () => startCode(i), i + 1 < CODE_LEVELS.length ? () => startCode(i + 1) : null);
-  }, () => go('lessons'));
+  }, () => go('lessons'), `code:${i}`);
 }
 
 // ---------- Eigene Texte ----------
@@ -330,7 +458,7 @@ function startCustom(id) {
     store.save(); renderRank();
     resultScreen(esc(T.title), r, c.next === 0 ? '<p class="muted">Text komplett getippt – nächste Runde beginnt von vorn.</p>' : '',
       () => { T.pos = Math.max(0, T.text.lastIndexOf(c.text)); startCustom(id); }, () => startCustom(id));
-  }, () => go('lessons'));
+  }, () => go('lessons'), 'custom');
 }
 
 // ---------- Fortschritt pro Taste ----------
@@ -497,10 +625,20 @@ const views = {
       <div class="card"><div id="keyPick" class="row" style="flex-wrap:wrap;gap:6px"></div>
         <div id="keyChart" style="margin-top:12px"></div>
         <p class="muted" style="font-size:12px">Tipp: Klicke auf eine Taste der Bildschirmtastatur. Rot = Fehlerquote, Orange = Zeit pro Anschlag.</p></div>
+      <h2 style="margin-top:24px">Highscores</h2>
+      <div class="card">${highscoreOverview()}</div>
       <h2 style="margin-top:24px">Achievements</h2>
       <div class="grid g4">${ACHIEVEMENTS.map((a) => `<div class="card achv ${store.data.achievements[a.id] ? '' : 'locked'}">
         <div class="i">${a.icon}</div><div><b>${a.title}</b><div class="muted" style="font-size:12px">${a.desc}</div></div></div>`).join('')}</div>`;
     renderKeyProgress();
+    view.querySelectorAll('[data-hs]').forEach((el) => {
+      el.onclick = () => {
+        const box = $('#hsDetail');
+        const open = box.dataset.mode === el.dataset.hs;
+        box.dataset.mode = open ? '' : el.dataset.hs;
+        box.innerHTML = open ? '' : `<h3 style="margin-top:14px">${modeLabel(el.dataset.hs)}</h3>${highscoreTable(el.dataset.hs)}`;
+      };
+    });
   },
 
   settings() {
@@ -513,6 +651,7 @@ const views = {
           <label class="toggle"><input type="checkbox" id="sLed" ${s.led ? 'checked' : ''}> Nächste Taste beleuchten</label>
           <label class="toggle"><input type="checkbox" id="sFc" ${s.fingerColors ? 'checked' : ''}> Fingerfarben anzeigen</label>
           <label class="toggle"><input type="checkbox" id="sSnd" ${s.sound ? 'checked' : ''}> Sound</label>
+          <label class="toggle"><input type="checkbox" id="sGhost" ${s.ghost !== false ? 'checked' : ''}> Geist (beste Runde läuft mit)</label>
           <label class="toggle">Tagesziel <input type="number" id="sGoal" min="1" max="120" value="${s.dailyGoal}" style="width:60px"> Minuten</label>
         </div>
         <div class="card" style="grid-column:span 2">
@@ -537,7 +676,7 @@ const views = {
         </div>
       </div>`;
     const bind = (id, key) => { $(id).onchange = (e) => { s[key] = e.target.checked; store.save(); applyFingerColors(); }; };
-    bind('#sLed', 'led'); bind('#sFc', 'fingerColors'); bind('#sSnd', 'sound');
+    bind('#sLed', 'led'); bind('#sFc', 'fingerColors'); bind('#sSnd', 'sound'); bind('#sGhost', 'ghost');
     $('#sGoal').onchange = (e) => { s.dailyGoal = Math.max(1, +e.target.value || 10); store.save(); };
     $('#hidOn').onchange = async (e) => {
       if (e.target.checked && !hid.device) {
