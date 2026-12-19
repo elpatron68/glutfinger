@@ -1,35 +1,37 @@
 // Fortschritt, XP, Ränge, Achievements – persistent in localStorage
+import { tr } from './i18n.js';
+
 const KEY = 'anvil-trainer-v1';
 
 export const RANKS = [
-  { xp: 0, name: 'Lehrling' },
-  { xp: 500, name: 'Funkenschläger' },
-  { xp: 1500, name: 'Geselle' },
-  { xp: 4000, name: 'Schmied' },
-  { xp: 9000, name: 'Waffenschmied' },
-  { xp: 18000, name: 'Meisterschmied' },
-  { xp: 35000, name: 'Legende der Esse' },
+  { xp: 0, name: tr('Lehrling', 'Apprentice') },
+  { xp: 500, name: tr('Funkenschläger', 'Spark Striker') },
+  { xp: 1500, name: tr('Geselle', 'Journeyman') },
+  { xp: 4000, name: tr('Schmied', 'Smith') },
+  { xp: 9000, name: tr('Waffenschmied', 'Weaponsmith') },
+  { xp: 18000, name: tr('Meisterschmied', 'Master Smith') },
+  { xp: 35000, name: tr('Legende der Esse', 'Legend of the Forge') },
 ];
 
 export const ACHIEVEMENTS = [
-  { id: 'first', icon: '🔥', title: 'Erster Funke', desc: 'Erste Lektion abgeschlossen' },
-  { id: 'perfect', icon: '💎', title: 'Makellos', desc: 'Eine Runde mit 100 % Genauigkeit' },
-  { id: 'wpm20', icon: '⚡', title: 'Warmgelaufen', desc: '20 WPM erreicht' },
-  { id: 'wpm40', icon: '🚀', title: 'Glühendes Eisen', desc: '40 WPM erreicht' },
-  { id: 'wpm60', icon: '☄️', title: 'Damaszener', desc: '60 WPM erreicht' },
-  { id: 'combo50', icon: '🔗', title: 'Kettenreaktion', desc: '50 Zeichen ohne Fehler' },
-  { id: 'combo200', icon: '⛓️', title: 'Unzerbrechlich', desc: '200 Zeichen ohne Fehler' },
-  { id: 'streak3', icon: '📅', title: 'Dranbleiber', desc: '3 Tage in Folge geübt' },
-  { id: 'streak7', icon: '🗓️', title: 'Eiserne Routine', desc: '7 Tage in Folge geübt' },
-  { id: 'home', icon: '🏠', title: 'Zuhause', desc: 'Grundreihe gemeistert (3 Sterne)' },
-  { id: 'allstars', icon: '⭐', title: 'Sternenschmied', desc: 'Alle Lektionen mit 3 Sternen' },
-  { id: 'game500', icon: '🎯', title: 'Funkenfänger', desc: '500 Punkte im Funkenregen' },
-  { id: 'ghost', icon: '👻', title: 'Über den eigenen Schatten', desc: 'Den eigenen Geist geschlagen' },
-  { id: 'score5k', icon: '🏅', title: 'Gut geschmiedet', desc: '5.000 Punkte in einer Runde' },
-  { id: 'score10k', icon: '🏆', title: 'Meisterstück', desc: '10.000 Punkte in einer Runde' },
-  { id: 'boss1', icon: '⚔️', title: 'Bossbezwinger', desc: 'Den ersten Boss besiegt' },
-  { id: 'flawless', icon: '🛡️', title: 'Ohne Kratzer', desc: 'Einen Boss ohne Lebensverlust besiegt' },
-  { id: 'bossAll', icon: '👑', title: 'Herr der Esse', desc: 'Alle fünf Bosse besiegt' },
+  { id: 'first', icon: '🔥', title: tr('Erster Funke', 'First Spark'), desc: tr('Erste Lektion abgeschlossen', 'Completed your first lesson') },
+  { id: 'perfect', icon: '💎', title: tr('Makellos', 'Flawless'), desc: tr('Eine Runde mit 100 % Genauigkeit', 'A round with 100 % accuracy') },
+  { id: 'wpm20', icon: '⚡', title: tr('Warmgelaufen', 'Warmed Up'), desc: tr('20 WPM erreicht', 'Reached 20 WPM') },
+  { id: 'wpm40', icon: '🚀', title: tr('Glühendes Eisen', 'Glowing Iron'), desc: tr('40 WPM erreicht', 'Reached 40 WPM') },
+  { id: 'wpm60', icon: '☄️', title: tr('Damaszener', 'Damascus Steel'), desc: tr('60 WPM erreicht', 'Reached 60 WPM') },
+  { id: 'combo50', icon: '🔗', title: tr('Kettenreaktion', 'Chain Reaction'), desc: tr('50 Zeichen ohne Fehler', '50 characters without a mistake') },
+  { id: 'combo200', icon: '⛓️', title: tr('Unzerbrechlich', 'Unbreakable'), desc: tr('200 Zeichen ohne Fehler', '200 characters without a mistake') },
+  { id: 'streak3', icon: '📅', title: tr('Dranbleiber', 'Keeping At It'), desc: tr('3 Tage in Folge geübt', 'Practiced 3 days in a row') },
+  { id: 'streak7', icon: '🗓️', title: tr('Eiserne Routine', 'Iron Routine'), desc: tr('7 Tage in Folge geübt', 'Practiced 7 days in a row') },
+  { id: 'home', icon: '🏠', title: tr('Zuhause', 'At Home'), desc: tr('Grundreihe gemeistert (3 Sterne)', 'Mastered the home row (3 stars)') },
+  { id: 'allstars', icon: '⭐', title: tr('Sternenschmied', 'Star Smith'), desc: tr('Alle Lektionen mit 3 Sternen', 'All lessons with 3 stars') },
+  { id: 'game500', icon: '🎯', title: tr('Funkenfänger', 'Spark Catcher'), desc: tr('500 Punkte im Funkenregen', '500 points in Spark Rain') },
+  { id: 'ghost', icon: '👻', title: tr('Über den eigenen Schatten', 'Beyond Your Shadow'), desc: tr('Den eigenen Geist geschlagen', 'Beat your own ghost') },
+  { id: 'score5k', icon: '🏅', title: tr('Gut geschmiedet', 'Well Forged'), desc: tr('5.000 Punkte in einer Runde', '5,000 points in one round') },
+  { id: 'score10k', icon: '🏆', title: tr('Meisterstück', 'Masterpiece'), desc: tr('10.000 Punkte in einer Runde', '10,000 points in one round') },
+  { id: 'boss1', icon: '⚔️', title: tr('Bossbezwinger', 'Boss Breaker'), desc: tr('Den ersten Boss besiegt', 'Defeated your first boss') },
+  { id: 'flawless', icon: '🛡️', title: tr('Ohne Kratzer', 'Not a Scratch'), desc: tr('Einen Boss ohne Lebensverlust besiegt', 'Defeated a boss without losing health') },
+  { id: 'bossAll', icon: '👑', title: tr('Herr der Esse', 'Lord of the Forge'), desc: tr('Alle fünf Bosse besiegt', 'Defeated all five bosses') },
 ];
 
 // Einträge pro Bestenliste

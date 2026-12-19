@@ -1,5 +1,6 @@
 // Zusatzmodi: Code-Schmiede (Sonderzeichen) und eigene Texte
 import { CHAR_MAP } from './layout.js';
+import { tr } from './i18n.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const NAMES = ['user', 'data', 'list', 'item', 'config', 'value', 'result', 'count', 'node', 'key', 'map', 'path', 'index', 'name', 'opts', 'error'];
@@ -9,11 +10,11 @@ const n = () => Math.floor(Math.random() * 100);
 
 // Stufen: jede führt neue Sonderzeichen ein, ältere bleiben drin.
 export const CODE_LEVELS = [
-  { id: 'brackets', title: 'Klammern', chars: '( ) [ ] { }', hint: '{ [ ] } liegen auf AltGr + 7 8 9 0' },
-  { id: 'ops', title: 'Operatoren', chars: '= + - * / < > !', hint: '< > liegen links neben Y – kleiner Finger' },
-  { id: 'punct', title: 'Trenner & Strings', chars: '; : , . " \' ` _', hint: 'Semikolon = Shift + Komma' },
-  { id: 'altgr', title: 'AltGr-Zeichen', chars: '@ \\ | ~ €', hint: '@ = AltGr+Q, \\ = AltGr+ß, | = AltGr+<, ~ = AltGr++' },
-  { id: 'misc', title: 'Alles gemischt', chars: '# $ % & ^ ? ° §', hint: 'Echte Code-Zeilen aus vielen Sprachen' },
+  { id: 'brackets', title: tr('Klammern', 'Brackets'), chars: '( ) [ ] { }', hint: tr('{ [ ] } liegen auf AltGr + 7 8 9 0', '{ [ ] } are on AltGr + 7 8 9 0') },
+  { id: 'ops', title: tr('Operatoren', 'Operators'), chars: '= + - * / < > !', hint: tr('< > liegen links neben Y – kleiner Finger', '< > sit left of Y – little finger') },
+  { id: 'punct', title: tr('Trenner & Strings', 'Separators & strings'), chars: '; : , . " \' ` _', hint: tr('Semikolon = Shift + Komma', 'Semicolon = Shift + comma') },
+  { id: 'altgr', title: tr('AltGr-Zeichen', 'AltGr characters'), chars: '@ \\ | ~ €', hint: '@ = AltGr+Q, \\ = AltGr+ß, | = AltGr+<, ~ = AltGr++' },
+  { id: 'misc', title: tr('Alles gemischt', 'Everything mixed'), chars: '# $ % & ^ ? ° §', hint: tr('Echte Code-Zeilen aus vielen Sprachen', 'Real lines of code from many languages') },
 ];
 
 const SNIPPETS = [
@@ -50,9 +51,9 @@ const SNIPPETS = [
     () => `@${pick(STR)}(${pick(NAMES)})`,
     () => `cd ~/${pick(STR)} && ls | grep ${pick(STR)}`,
     () => `"C:\\${pick(STR)}\\${pick(NAMES)}.txt"`,
-    () => `mail: ${pick(STR)}@${pick(STR)}.de`,
+    () => `mail: ${pick(STR)}@${pick(STR)}.${tr('de', 'com')}`,
     () => `if (a || !b) { return ~${pick(NAMES)}; }`,
-    () => `preis = ${n()} €;`,
+    () => `${tr('preis', 'price')} = ${n()} €;`,
   ],
   // Stufe 4: gemischt
   [

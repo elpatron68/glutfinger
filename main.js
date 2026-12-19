@@ -2,6 +2,29 @@
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
 
+// --- Sprache (DE/EN) ---------------------------------------------------------
+// Die App-Sprache wählt der Renderer (localStorage 'anvil-trainer-lang', siehe src/i18n.js).
+// Für Dialoge des Hauptprozesses fragen wir sie dort ab; sonst gilt die Systemsprache.
+const LANG_KEY = 'anvil-trainer-lang';
+const tr = (lang, de, en) => (lang === 'en' ? en : de);
+
+function systemLang() {
+  return (app.getLocale() || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+}
+
+async function uiLang(webContents) {
+  try {
+    if (webContents && !webContents.isDestroyed()) {
+      const saved = await webContents.executeJavaScript(`localStorage.getItem(${JSON.stringify(LANG_KEY)})`, true);
+      if (saved === 'de' || saved === 'en') return saved;
+      // Kein gespeicherter Wert: wie im Renderer navigator.language verwenden.
+      const nav = await webContents.executeJavaScript('navigator.language', true);
+      if (typeof nav === 'string' && nav) return nav.toLowerCase().startsWith('de') ? 'de' : 'en';
+    }
+  } catch { /* Renderer nicht erreichbar – Systemsprache nehmen */ }
+  return systemLang();
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -24,26 +47,42 @@ function createWindow() {
   // aller Geräte und lassen den Nutzer wählen (nie automatisch das erste nehmen).
   ses.on('select-hid-device', async (event, details, callback) => {
     event.preventDefault();
-    const list = details.deviceList || [];
-    if (!list.length) {
-      await dialog.showMessageBox(win, { type: 'info', title: 'Keine Geräte', message: 'Es wurden keine HID-Geräte gefunden.' });
-      return callback();
+    // callback muss genau einmal aufgerufen werden – auch wenn ein Dialog fehlschlägt.
+    let done = false;
+    const finish = (id) => { if (!done) { done = true; callback(id); } };
+    try {
+      const lang = await uiLang(win.webContents);
+      const t = (de, en) => tr(lang, de, en);
+      const list = details.deviceList || [];
+      if (!list.length) {
+        await dialog.showMessageBox(win, {
+          type: 'info',
+          title: t('Keine Geräte', 'No devices'),
+          message: t('Es wurden keine HID-Geräte gefunden.', 'No HID devices were found.'),
+          buttons: ['OK'],
+        });
+        return finish();
+      }
+      const hex = (n) => '0x' + Number(n).toString(16).padStart(4, '0');
+      const label = (d) => `${d.name || t('Unbekannt', 'Unknown')}  (${hex(d.vendorId)}:${hex(d.productId)})`;
+      // ANVIL-Kandidaten nach oben sortieren
+      const sorted = [...list].sort((a, b) =>
+        (/anvil|native/i.test(b.name || '') ? 1 : 0) - (/anvil|native/i.test(a.name || '') ? 1 : 0));
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        title: t('Tastatur verbinden', 'Connect keyboard'),
+        message: t('Welches Gerät ist deine ANVIL-Tastatur?', 'Which device is your ANVIL keyboard?'),
+        detail: t('Eine Tastatur kann mehrfach erscheinen (mehrere Schnittstellen). Wähle im Zweifel einen Eintrag und schau dir die Geräteinfo an.',
+          'A keyboard can appear more than once (multiple interfaces). If in doubt, pick one entry and check the device info.'),
+        buttons: [...sorted.map(label), t('Abbrechen', 'Cancel')],
+        cancelId: sorted.length,
+        noLink: true,
+      });
+      finish(response < sorted.length ? sorted[response].deviceId : undefined);
+    } catch (err) {
+      console.error('select-hid-device:', err);
+      finish();
     }
-    const hex = (n) => '0x' + Number(n).toString(16).padStart(4, '0');
-    const label = (d) => `${d.name || 'Unbekannt'}  (${hex(d.vendorId)}:${hex(d.productId)})`;
-    // ANVIL-Kandidaten nach oben sortieren
-    const sorted = [...list].sort((a, b) =>
-      (/anvil|native/i.test(b.name || '') ? 1 : 0) - (/anvil|native/i.test(a.name || '') ? 1 : 0));
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'question',
-      title: 'Tastatur verbinden',
-      message: 'Welches Gerät ist deine ANVIL-Tastatur?',
-      detail: 'Eine Tastatur kann mehrfach erscheinen (mehrere Schnittstellen). Wähle im Zweifel einen Eintrag und schau dir die Geräteinfo an.',
-      buttons: [...sorted.map(label), 'Abbrechen'],
-      cancelId: sorted.length,
-      noLink: true,
-    });
-    callback(response < sorted.length ? sorted[response].deviceId : undefined);
   });
   ses.setPermissionCheckHandler((_wc, permission) => permission === 'hid' || permission === 'usb');
   ses.setDevicePermissionHandler((details) => details.deviceType === 'hid');

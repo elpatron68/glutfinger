@@ -5,6 +5,8 @@
 // mit einer RGB-Farbe pro Taste. Das Protokoll stammt aus einem Mitschnitt von ANVIL Forge.
 // Der HidDriver merkt sich die Originalfarbe jeder Taste, die er verändert, und stellt sie
 // beim Ausschalten oder Schließen wieder her.
+import { tr } from './i18n.js';
+
 export class LedController {
   constructor() {
     this.drivers = [];
@@ -53,9 +55,9 @@ export class HidDriver {
   get supported() { return 'hid' in navigator; }
 
   async connect() {
-    if (!this.supported) throw new Error('WebHID wird nicht unterstützt');
+    if (!this.supported) throw new Error(tr('WebHID wird nicht unterstützt', 'WebHID is not supported'));
     const picked = await navigator.hid.requestDevice({ filters: [] });
-    if (!picked.length) throw new Error('Kein Gerät gewählt');
+    if (!picked.length) throw new Error(tr('Kein Gerät gewählt', 'No device selected'));
     return this._use(picked);
   }
 
@@ -119,10 +121,10 @@ export class HidDriver {
   /** Raw-HID-Anfrage (QMK/VIA): 32 Byte an Report 0, wartet auf Antwort mit gleichem Befehlsbyte. */
   async request(bytes, timeout = 600) {
     const d = this.device;
-    if (!d) throw new Error('Nicht verbunden');
+    if (!d) throw new Error(tr('Nicht verbunden', 'Not connected'));
     const buf = new Uint8Array(32); buf.set(bytes);
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => { d.removeEventListener('inputreport', on); reject(new Error('Keine Antwort')); }, timeout);
+      const t = setTimeout(() => { d.removeEventListener('inputreport', on); reject(new Error(tr('Keine Antwort', 'No response'))); }, timeout);
       const on = (e) => {
         const r = [...new Uint8Array(e.data.buffer)];
         if (r[0] !== bytes[0] && r[0] !== 0xff) return;
@@ -150,7 +152,7 @@ export class HidDriver {
   async _cmd(bytes) {
     const r = await this.request(bytes);
     this.stats.sent++;
-    if (r[0] === 0xff) throw new Error('Befehl nicht unterstützt: ' + hex(bytes));
+    if (r[0] === 0xff) throw new Error(tr('Befehl nicht unterstützt: ', 'Command not supported: ') + hex(bytes));
     return r;
   }
 
@@ -299,19 +301,21 @@ export class HidDriver {
     const wait = () => new Promise((r) => setTimeout(r, 1200));
     let found = null, saved = false;
     try {
-      say('Schritt 1: Farbe von A auf Blau gesetzt …');
+      say(tr('Schritt 1: Farbe von A auf Blau gesetzt …', 'Step 1: set the colour of A to blue …'));
       await this._write(idx, [0, 0, 255]); await wait();
-      if (ask('Schritt 1 von 3\n\nLeuchtet die Taste A jetzt BLAU?')) found = 'none';
+      if (ask(tr('Schritt 1 von 3\n\nLeuchtet die Taste A jetzt BLAU?', 'Step 1 of 3\n\nIs the A key glowing BLUE now?'))) found = 'none';
       if (!found) {
-        say('Schritt 2: zusätzlich „Tastenfarben aktiv“ gesendet …');
+        say(tr('Schritt 2: zusätzlich „Tastenfarben aktiv“ gesendet …', 'Step 2: additionally sent “key colours active” …'));
         await this._commit('apply'); await wait();
-        if (ask('Schritt 2 von 3\n\nLeuchtet die Taste A jetzt BLAU?')) found = 'apply';
+        if (ask(tr('Schritt 2 von 3\n\nLeuchtet die Taste A jetzt BLAU?', 'Step 2 of 3\n\nIs the A key glowing BLUE now?'))) found = 'apply';
       }
-      if (!found && ask('Schritt 3 von 3\n\nJetzt würde ich wie ANVIL Forge „Speichern“ senden. ' +
-          'Dabei schreibt die Tastatur in ihren Dauerspeicher. Das verschleißt den Speicher, wenn es bei jedem Tastendruck passiert.\n\nTrotzdem einmal ausprobieren?')) {
+      if (!found && ask(tr('Schritt 3 von 3\n\nJetzt würde ich wie ANVIL Forge „Speichern“ senden. ' +
+          'Dabei schreibt die Tastatur in ihren Dauerspeicher. Das verschleißt den Speicher, wenn es bei jedem Tastendruck passiert.\n\nTrotzdem einmal ausprobieren?',
+          'Step 3 of 3\n\nNext I would send “Save” like ANVIL Forge does. ' +
+          'This makes the keyboard write to its permanent memory, which wears the memory out if it happens on every keystroke.\n\nTry it once anyway?'))) {
         saved = true;
         await this._commit('save'); await wait();
-        if (ask('Leuchtet die Taste A jetzt BLAU?')) found = 'save';
+        if (ask(tr('Leuchtet die Taste A jetzt BLAU?', 'Is the A key glowing BLUE now?'))) found = 'save';
       }
     } finally {
       await this._write(idx, orig);
@@ -320,11 +324,16 @@ export class HidDriver {
     if (found) this.commit = found;
     await this.setEnabled(wasOn);
     const text = {
-      none: 'Ergebnis: Die Farbe wird sofort übernommen. Es ist kein Zusatzbefehl nötig.',
-      apply: 'Ergebnis: Die Farbe erscheint, wenn danach „Tastenfarben aktiv“ (07 00 01 01) gesendet wird. Das wird jetzt so verwendet.',
-      save: 'Ergebnis: Die Farbe erscheint nur nach „Speichern“. Die Live-Ausgabe würde dann bei jedem Tastendruck den Dauerspeicher beschreiben. Bitte gib mir Bescheid, bevor du sie dauerhaft so nutzt.',
-    }[found] || 'Ergebnis: In keinem Schritt wurde A blau. Bitte schick mir die Rohdaten unten.';
-    return `${text}\nTaste A ist wieder auf ${hex(orig)} gesetzt.\n\nRohdaten:\n${this.rawLog(12)}`;
+      none: tr('Ergebnis: Die Farbe wird sofort übernommen. Es ist kein Zusatzbefehl nötig.',
+        'Result: the colour is applied immediately. No extra command is needed.'),
+      apply: tr('Ergebnis: Die Farbe erscheint, wenn danach „Tastenfarben aktiv“ (07 00 01 01) gesendet wird. Das wird jetzt so verwendet.',
+        'Result: the colour appears once “key colours active” (07 00 01 01) is sent afterwards. This method will be used from now on.'),
+      save: tr('Ergebnis: Die Farbe erscheint nur nach „Speichern“. Die Live-Ausgabe würde dann bei jedem Tastendruck den Dauerspeicher beschreiben. Bitte gib mir Bescheid, bevor du sie dauerhaft so nutzt.',
+        'Result: the colour only appears after “Save”. Live output would then write to the permanent memory on every keystroke. Please let me know before you use it like this permanently.'),
+    }[found] || tr('Ergebnis: In keinem Schritt wurde A blau. Bitte schick mir die Rohdaten unten.',
+      'Result: A did not turn blue in any step. Please send me the raw data below.');
+    return tr(`${text}\nTaste A ist wieder auf ${hex(orig)} gesetzt.\n\nRohdaten:\n${this.rawLog(12)}`,
+      `${text}\nKey A has been set back to ${hex(orig)}.\n\nRaw data:\n${this.rawLog(12)}`);
   }
 
   /** Lauflicht: jede LED-Nummer leuchtet nacheinander weiß; say() zeigt, welche Taste erwartet wird. */
@@ -333,7 +342,7 @@ export class HidDriver {
     this.enabled = true; this.lastError = null;
     try {
       for (let i = from; i <= to; i++) {
-        say(`LED ${i} von ${LED_ORDER.length - 1} – erwartet: ${LED_ORDER[i]}`);
+        say(tr(`LED ${i} von ${LED_ORDER.length - 1} – erwartet: ${LED_ORDER[i]}`, `LED ${i} of ${LED_ORDER.length - 1} – expected: ${LED_ORDER[i]}`));
         this.wanted = new Map([[i, [255, 255, 255]]]);
         await this._pump();
         if (this.lastError) throw new Error(this.lastError);
@@ -344,7 +353,8 @@ export class HidDriver {
       await this.restore();
       if (wasOn && this.lastState) this.render(this.lastState);
     }
-    return 'Lauflicht fertig. Notiere die LED-Nummern, bei denen eine andere Taste (oder keine) geleuchtet hat.';
+    return tr('Lauflicht fertig. Notiere die LED-Nummern, bei denen eine andere Taste (oder keine) geleuchtet hat.',
+      'Chaser test finished. Note the LED numbers where a different key (or none) lit up.');
   }
 
   /** Prüft die Zuordnung: Esc, F, J und Pfeil rechts leuchten 4 s lang weiß. */
@@ -358,7 +368,8 @@ export class HidDriver {
     this.enabled = wasOn;
     await this.restore();
     if (wasOn && this.lastState) this.render(this.lastState);
-    return 'Sollten weiß geleuchtet haben: Esc, F, J, Pfeil rechts.\nWenn andere Tasten geleuchtet haben, sag mir welche.';
+    return tr('Sollten weiß geleuchtet haben: Esc, F, J, Pfeil rechts.\nWenn andere Tasten geleuchtet haben, sag mir welche.',
+      'These should have lit up white: Esc, F, J, Right arrow.\nIf other keys lit up, tell me which ones.');
   }
 }
 

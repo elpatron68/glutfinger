@@ -4,12 +4,21 @@ import { store, ACHIEVEMENTS } from './store.js';
 import { LedController, VirtualDriver, HidDriver } from './led.js';
 import { CODE_LEVELS, generateCodeText, sanitize, chunkAt } from './extras.js';
 import { BOSSES, PLAYER_HP, MISS_DMG, PARRY_BONUS, RAGE_AT, hitDamage, attackTime, wordAt } from './boss.js';
+import { lang, LANGS, setLang, tr, fmt, dec, fmtDate } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const kbEl = $('#keyboard');
 const kbWrap = $('#kbwrap');
 const fingerHint = $('#fingerHint');
+
+// Navigation (index.html enthält den deutschen Text nur als Fallback)
+const NAV_LABELS = { home: tr('Schmiede', 'Forge'), lessons: tr('Lektionen', 'Lessons'), game: tr('Funkenregen', 'Spark Rain'), stats: tr('Statistik', 'Stats'), settings: tr('Einstellungen', 'Settings') };
+document.querySelectorAll('nav button[data-view]').forEach((b) => { if (NAV_LABELS[b.dataset.view]) b.textContent = NAV_LABELS[b.dataset.view]; });
+
+// Fingernamen (layout.js ist deutsch)
+const FINGER_EN = { lp: 'Left pinky', lr: 'Left ring finger', lm: 'Left middle finger', li: 'Left index finger', ri: 'Right index finger', rm: 'Right middle finger', rr: 'Right ring finger', rp: 'Right pinky', th: 'Thumb' };
+const fingerName = (f) => tr(FINGERS[f].name, FINGER_EN[f] || FINGERS[f].name);
 
 // ---------- Tastatur ----------
 function renderKeyboard() {
@@ -36,7 +45,7 @@ window.addEventListener('beforeunload', () => { hid.restoreNow(); });
 // Bereits freigegebene Tastatur automatisch verbinden und die Ausgabe wie zuletzt einschalten.
 hid.autoConnect()
   .then((info) => { if (info && hid.autoOn) return hid.setEnabled(true); })
-  .catch((err) => { hid.lastError = 'Autoverbindung: ' + err.message; });
+  .catch((err) => { hid.lastError = tr('Autoverbindung: ', 'Auto-connect: ') + err.message; });
 navigator.hid?.addEventListener('disconnect', (e) => {
   if (hid.devices.includes(e.device)) { hid.enabled = false; hid.device = null; hid.devices = []; hid.shown.clear(); }
 });
@@ -53,8 +62,8 @@ function showTarget(ch) {
     if (t.altgr) m.push(['AltRight', FINGERS.th.color]);
   }
   leds.set(m);
-  let hint = FINGERS[t.f].name;
-  if (t.shift) hint += ` + ${t.shift === 'ShiftLeft' ? 'linke' : 'rechte'} Shift-Taste`;
+  let hint = fingerName(t.f);
+  if (t.shift) hint += t.shift === 'ShiftLeft' ? tr(' + linke Shift-Taste', ' + left Shift') : tr(' + rechte Shift-Taste', ' + right Shift');
   if (t.altgr) hint += ' + AltGr';
   fingerHint.textContent = hint;
 }
@@ -82,7 +91,7 @@ function toast(title, text) {
 }
 function unlock(id) {
   const a = store.unlock(id);
-  if (a) { toast('Achievement freigeschaltet', `${a.icon} ${a.title}`); beep(880, 0.15, 0.05); }
+  if (a) { toast(tr('Achievement freigeschaltet', 'Achievement unlocked'), `${a.icon} ${a.title}`); beep(880, 0.15, 0.05); }
 }
 
 function renderRank() {
@@ -126,7 +135,6 @@ window.addEventListener('keydown', (e) => {
 // Ein Fehler kostet 20 Punkte. Am Ende wird mit dem Tempofaktor (WPM / 25, zwischen 0,5 und 3) multipliziert.
 const comboMult = (combo) => 1 + Math.min(20, Math.floor(combo / 10)) / 10;
 const tempoFactor = (wpm) => Math.round(Math.min(3, Math.max(0.5, wpm / 25)) * 100) / 100;
-const fmt = (n) => n.toLocaleString('de-DE');
 const ghostOn = (mode) => !!(mode && store.data.settings.ghost !== false && store.ghost(mode));
 
 // Lesbarer Name einer Bestenliste
@@ -134,7 +142,7 @@ function modeLabel(mode) {
   const [kind, id] = mode.split(':');
   if (kind === 'lesson') { const i = LESSONS.findIndex((l) => l.id === id); return i < 0 ? id : `${i + 1}. ${LESSONS[i].title}`; }
   if (kind === 'code') return CODE_LEVELS[+id] ? `Code ${+id + 1}: ${CODE_LEVELS[+id].title}` : mode;
-  return { weak: 'Schwachstellen-Training', custom: 'Eigene Texte' }[kind] || mode;
+  return { weak: tr('Schwachstellen-Training', 'Weak-spot training'), custom: tr('Eigene Texte', 'Custom texts') }[kind] || mode;
 }
 
 class Session {
@@ -193,7 +201,7 @@ class Session {
     const el = $('#hGhost');
     if (!el) return;
     const d = this.i - n;
-    el.textContent = n >= this.text.length && d < 0 ? 'im Ziel' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d);
+    el.textContent = n >= this.text.length && d < 0 ? tr('im Ziel', 'finished') : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d);
     el.parentElement.classList.toggle('ahead', d > 0);
     el.parentElement.classList.toggle('behind', d < 0);
   }
@@ -242,7 +250,7 @@ class Session {
     $('#hCombo').textContent = '×' + this.combo;
     $('#hCombo').parentElement.classList.toggle('hot', this.combo >= 50);
     $('#hPts').textContent = fmt(this.points);
-    $('#hMult').textContent = '×' + comboMult(this.combo).toFixed(1).replace('.', ',');
+    $('#hMult').textContent = '×' + dec(comboMult(this.combo), 1);
     $('#hXp').textContent = '+' + this.xp;
     this._renderGhost();
     showTarget(this.text[this.i]);
@@ -271,18 +279,18 @@ function typingScreen(title, subtitle, text, onDone, back, mode) {
   view.innerHTML = `
     <div class="row" style="justify-content:space-between">
       <div><h1>${title}</h1><h2>${subtitle}</h2></div>
-      <button class="btn ghost" id="back">Zurück</button>
+      <button class="btn ghost" id="back">${tr('Zurück', 'Back')}</button>
     </div>
     <div class="hud">
-      <div>WPM<b id="hWpm">0</b></div><div>Genauigkeit<b id="hAcc">100 %</b></div>
+      <div>WPM<b id="hWpm">0</b></div><div>${tr('Genauigkeit', 'Accuracy')}<b id="hAcc">100 %</b></div>
       <div class="combo">Combo<b id="hCombo">×0</b></div>
-      <div class="pts">Punkte<b><span id="hPts">0</span> <small id="hMult">×1,0</small></b></div>
-      ${ghostOn(mode) ? '<div class="ghostHud">Geist<b id="hGhost">±0</b></div>' : ''}
+      <div class="pts">${tr('Punkte', 'Points')}<b><span id="hPts">0</span> <small id="hMult">×${dec(1, 1)}</small></b></div>
+      ${ghostOn(mode) ? `<div class="ghostHud">${tr('Geist', 'Ghost')}<b id="hGhost">±0</b></div>` : ''}
       <div>XP<b id="hXp">+0</b></div>
     </div>
     <div class="typing" id="typing"></div>
-    <p class="muted" style="font-size:12px">Einfach lostippen – der Timer startet mit dem ersten Anschlag. Esc bricht ab.
-    ${ghostOn(mode) ? `Der gestrichelte Rahmen ist dein Geist: deine bisher schnellste Runde (${store.ghost(mode).wpm ?? '?'} WPM).` : ''}</p>`;
+    <p class="muted" style="font-size:12px">${tr('Einfach lostippen – der Timer startet mit dem ersten Anschlag. Esc bricht ab.', 'Just start typing – the timer starts with the first keystroke. Esc cancels.')}
+    ${ghostOn(mode) ? tr(`Der gestrichelte Rahmen ist dein Geist: deine bisher schnellste Runde (${store.ghost(mode).wpm ?? '?'} WPM).`, `The dashed frame is your ghost: your fastest run so far (${store.ghost(mode).wpm ?? '?'} WPM).`) : ''}</p>`;
   const s = new Session({ text, onDone, mode });
   s.render();
   activeHandler = (e) => { if (e.key === 'Escape') { activeHandler = null; showTarget(null); back(); return; } s.key(e); };
@@ -401,13 +409,13 @@ class BossFight {
       if (this.i >= this.word[1]) {
         this.parries++;
         dmg += PARRY_BONUS;
-        this._float(`Pariert! −${dmg}`, 'parry');
+        this._float(tr(`Pariert! −${dmg}`, `Parried! −${dmg}`), 'parry');
         beep(1040, 0.06, 0.04);
       } else beep(420 + Math.min(4, this.combo / 20) * 120, 0.03, 0.02);
       this.bossHp = Math.max(0, this.bossHp - dmg);
       this._fx('#bIcon', 'hit');
       if (this.bossHp <= 0) { this.render(); return this.finish(true); }
-      if (!wasRaging && this.raging) { toast(`${this.boss.icon} ${this.boss.name}`, 'wird wütend und greift schneller an!'); beep(200, 0.3, 0.06); }
+      if (!wasRaging && this.raging) { toast(`${this.boss.icon} ${this.boss.name}`, tr('wird wütend und greift schneller an!', 'is enraged and attacks faster!')); beep(200, 0.3, 0.06); }
       if (this.i >= this.word[1]) this._arm(now);
       // Text nachschieben, falls der Boss noch steht
       if (this.text.length - this.i < 60) this.text += ' ' + bossText(this.boss, 120);
@@ -470,14 +478,15 @@ function bossCard(lessonIdx) {
   const open = bossUnlocked(b);
   const rec = store.data.bosses?.[b.id];
   const info = rec?.wins
-    ? `🏆 Besiegt (${rec.wins}×) · Bestzeit ${(rec.bestMs / 1000).toFixed(1).replace('.', ',')} s · bestes Restleben ${rec.bestHp}`
-    : rec?.tries ? `${rec.tries} Versuch${rec.tries > 1 ? 'e' : ''} – noch nicht besiegt`
-    : open ? 'Bereit zum Kampf' : `🔒 Schließ Lektion ${b.after + 1} ab`;
+    ? tr(`🏆 Besiegt (${rec.wins}×) · Bestzeit ${dec(rec.bestMs / 1000, 1)} s · bestes Restleben ${rec.bestHp}`,
+      `🏆 Defeated (${rec.wins}×) · Best time ${dec(rec.bestMs / 1000, 1)} s · best HP left ${rec.bestHp}`)
+    : rec?.tries ? tr(`${rec.tries} Versuch${rec.tries > 1 ? 'e' : ''} – noch nicht besiegt`, `${rec.tries} attempt${rec.tries > 1 ? 's' : ''} – not defeated yet`)
+    : open ? tr('Bereit zum Kampf', 'Ready to fight') : tr(`🔒 Schließ Lektion ${b.after + 1} ab`, `🔒 Complete lesson ${b.after + 1}`);
   return `<div class="card lesson boss ${open ? '' : 'locked'} ${rec?.wins ? 'beaten' : ''}" data-boss="${bi}">
     <div class="num">${b.icon}</div>
-    <div class="t">Boss: ${b.name}<div class="muted" style="font-size:12px">${b.desc} · ${b.hp} LP · Angriffstempo ${b.wpm} WPM</div>
+    <div class="t">Boss: ${b.name}<div class="muted" style="font-size:12px">${b.desc} · ${b.hp} ${tr('LP', 'HP')} · ${tr('Angriffstempo', 'Attack speed')} ${b.wpm} WPM</div>
       <div class="muted" style="font-size:12px">${info}</div></div>
-    <span class="caps" style="font-size:11px;color:var(--accent)">${open ? 'Kämpfen ⚔' : ''}</span></div>`;
+    <span class="caps" style="font-size:11px;color:var(--accent)">${open ? tr('Kämpfen ⚔', 'Fight ⚔') : ''}</span></div>`;
 }
 
 let bossFight = null; // laufender Kampf – wird beim Verlassen beendet, damit seine Angriffsschleife stoppt
@@ -488,8 +497,8 @@ function startBoss(bi) {
   const back = () => { if (bossFight) bossFight.done = true; activeHandler = null; showTarget(null); go('lessons'); };
   view.innerHTML = `
     <div class="row" style="justify-content:space-between">
-      <div><h1>Bosskampf: ${b.name}</h1><h2>${b.desc}</h2></div>
-      <button class="btn ghost" id="back">Fliehen</button>
+      <div><h1>${tr('Bosskampf', 'Boss fight')}: ${b.name}</h1><h2>${b.desc}</h2></div>
+      <button class="btn ghost" id="back">${tr('Fliehen', 'Flee')}</button>
     </div>
     <div class="card bossArena" id="bossArena">
       <div class="bside">
@@ -497,26 +506,28 @@ function startBoss(bi) {
         <div style="flex:1">
           <div class="row" style="justify-content:space-between"><b>${b.name}</b><span class="muted" id="bHpT"></span></div>
           <div class="hpbar boss"><i id="bHp"></i></div>
-          <div class="caps muted" style="font-size:10px;margin-top:8px">Angriff lädt <span class="rageTag">· wütend</span></div>
+          <div class="caps muted" style="font-size:10px;margin-top:8px">${tr('Angriff lädt', 'Attack charging')} <span class="rageTag">· ${tr('wütend', 'enraged')}</span></div>
           <div class="hpbar atk"><i id="bAtk"></i></div>
         </div>
       </div>
       <div class="bside" id="pHp">
         <div class="bicon">🔨</div>
         <div style="flex:1">
-          <div class="row" style="justify-content:space-between"><b>Du</b><span class="muted" id="pHpT"></span></div>
+          <div class="row" style="justify-content:space-between"><b>${tr('Du', 'You')}</b><span class="muted" id="pHpT"></span></div>
           <div class="hpbar me"><i id="pHpBar"></i></div>
         </div>
       </div>
     </div>
     <div class="hud">
-      <div>WPM<b id="hWpm">0</b></div><div>Genauigkeit<b id="hAcc">100 %</b></div>
-      <div class="combo">Combo<b id="hCombo">×0</b></div><div>Schaden/Zeichen<b id="hDmg">1</b></div>
+      <div>WPM<b id="hWpm">0</b></div><div>${tr('Genauigkeit', 'Accuracy')}<b id="hAcc">100 %</b></div>
+      <div class="combo">Combo<b id="hCombo">×0</b></div><div>${tr('Schaden/Zeichen', 'Damage/char')}<b id="hDmg">1</b></div>
     </div>
     <div class="typing" id="typing"></div>
-    <p class="muted" style="font-size:12px">Tipp das markierte Wort samt Leerzeichen, bevor der Angriffsbalken voll ist – dann parierst du und
+    <p class="muted" style="font-size:12px">${tr(`Tipp das markierte Wort samt Leerzeichen, bevor der Angriffsbalken voll ist – dann parierst du und
     konterst mit +${PARRY_BONUS} Schaden. Sonst trifft dich der Boss (−${b.dmg}). Jeder Tippfehler kostet ${MISS_DMG} Lebenspunkte.
-    Der Kampf beginnt mit dem ersten Anschlag. Esc flieht.</p>`;
+    Der Kampf beginnt mit dem ersten Anschlag. Esc flieht.`, `Type the highlighted word including the space before the attack bar fills up – then you parry and
+    counter with +${PARRY_BONUS} damage. Otherwise the boss hits you (−${b.dmg}). Every typo costs ${MISS_DMG} HP.
+    The fight starts with the first keystroke. Esc flees.`)}</p>`;
   const f = bossFight = new BossFight(b, (r) => bossResult(bi, r));
   f.render();
   activeHandler = (e) => { if (e.key === 'Escape') return back(); f.key(e); };
@@ -548,13 +559,15 @@ function bossResult(bi, r) {
   const next = b.after + 1 < LESSONS.length ? () => startLesson(b.after + 1) : null;
   const extra = r.won
     ? `<div class="card bossWin"><div style="font-size:40px">${b.icon} 💥</div>
-        <h3>${b.name} ist besiegt!</h3>
-        <p class="muted">Restleben ${r.hp} / ${PLAYER_HP} · ${r.parries} Angriffe pariert · ${r.hitsTaken}× getroffen · ${(r.ms / 1000).toFixed(1).replace('.', ',')} s
-        ${first ? '<br><b style="color:var(--accent2)">Erster Sieg – Bonus-XP!</b>' : ''}</p></div>`
-    : `<div class="card"><h3>Niederlage</h3>
-        <p class="muted">${b.name} hatte noch ${r.bossHp} von ${b.hp} Lebenspunkten. ${r.hitsTaken}× getroffen, ${r.errors} Tippfehler.
-        ${r.hitsTaken > r.errors ? 'Tipp: Ein bisschen schneller werden – der Boss ist dir davongelaufen.' : 'Tipp: Lieber etwas langsamer und genauer tippen – die Fehler haben dich die meisten Lebenspunkte gekostet.'}</p></div>`;
-  resultScreen(r.won ? 'Sieg!' : 'Besiegt …', r, extra, () => startBoss(bi), r.won ? next : null);
+        <h3>${tr(`${b.name} ist besiegt!`, `${b.name} is defeated!`)}</h3>
+        <p class="muted">${tr(`Restleben ${r.hp} / ${PLAYER_HP} · ${r.parries} Angriffe pariert · ${r.hitsTaken}× getroffen`,
+          `HP left ${r.hp} / ${PLAYER_HP} · ${r.parries} attack${r.parries === 1 ? '' : 's'} parried · hit ${r.hitsTaken}×`)} · ${dec(r.ms / 1000, 1)} s
+        ${first ? `<br><b style="color:var(--accent2)">${tr('Erster Sieg – Bonus-XP!', 'First victory – bonus XP!')}</b>` : ''}</p></div>`
+    : `<div class="card"><h3>${tr('Niederlage', 'Defeat')}</h3>
+        <p class="muted">${tr(`${b.name} hatte noch ${r.bossHp} von ${b.hp} Lebenspunkten. ${r.hitsTaken}× getroffen, ${r.errors} Tippfehler.`,
+          `${b.name} still had ${r.bossHp} of ${b.hp} HP. Hit ${r.hitsTaken}×, ${r.errors} typo${r.errors === 1 ? '' : 's'}.`)}
+        ${r.hitsTaken > r.errors ? tr('Tipp: Ein bisschen schneller werden – der Boss ist dir davongelaufen.', 'Tip: Speed up a little – the boss outpaced you.') : tr('Tipp: Lieber etwas langsamer und genauer tippen – die Fehler haben dich die meisten Lebenspunkte gekostet.', 'Tip: Type a bit slower and more accurately – your typos cost you most of your HP.')}</p></div>`;
+  resultScreen(r.won ? tr('Sieg!', 'Victory!') : tr('Besiegt …', 'Defeated …'), r, extra, () => startBoss(bi), r.won ? next : null);
 }
 
 // ---------- Bewertung ----------
@@ -580,19 +593,19 @@ function checkGlobalAchievements(r) {
 // Bestenliste einer Runde als Tabelle, die aktuelle Runde hervorgehoben
 function highscoreTable(mode, mark) {
   const list = store.data.scores?.[mode] || [];
-  if (!list.length) return '<p class="muted">Noch keine Einträge.</p>';
-  return `<table class="hs"><tr><th>#</th><th>Punkte</th><th>WPM</th><th>Genauigkeit</th><th>Combo</th><th>Datum</th></tr>
+  if (!list.length) return `<p class="muted">${tr('Noch keine Einträge.', 'No entries yet.')}</p>`;
+  return `<table class="hs"><tr><th>#</th><th>${tr('Punkte', 'Points')}</th><th>WPM</th><th>${tr('Genauigkeit', 'Accuracy')}</th><th>Combo</th><th>${tr('Datum', 'Date')}</th></tr>
     ${list.map((e, i) => `<tr class="${e === mark ? 'me' : ''}"><td>${i + 1}</td><td><b>${fmt(e.score)}</b></td><td>${e.wpm}</td><td>${e.acc} %</td>
-      <td>×${e.combo}</td><td>${new Date(e.date).toLocaleDateString('de-DE')}</td></tr>`).join('')}</table>`;
+      <td>×${e.combo}</td><td>${fmtDate(e.date)}</td></tr>`).join('')}</table>`;
 }
 
 // Bestwert jeder Trainingsart; ein Klick auf eine Zeile zeigt die ganze Liste
 function highscoreOverview() {
   const order = [...LESSONS.map((l) => `lesson:${l.id}`), ...CODE_LEVELS.map((_, i) => `code:${i}`), 'weak', 'custom'];
   const modes = order.filter((m) => store.data.scores?.[m]?.length);
-  const game = store.data.gameHigh ? `<p class="muted" style="margin-top:10px">Funkenregen: <b>${fmt(store.data.gameHigh)}</b> Punkte</p>` : '';
-  if (!modes.length) return '<p class="muted">Noch keine Punkte – schließ eine Lektion ab, dann erscheint hier dein Bestwert.</p>' + game;
-  return `<table class="hs click"><tr><th>Training</th><th>Bestwert</th><th>WPM</th><th>Genauigkeit</th><th>Runden</th></tr>
+  const game = store.data.gameHigh ? `<p class="muted" style="margin-top:10px">${tr('Funkenregen', 'Spark Rain')}: <b>${fmt(store.data.gameHigh)}</b> ${tr('Punkte', 'points')}</p>` : '';
+  if (!modes.length) return `<p class="muted">${tr('Noch keine Punkte – schließ eine Lektion ab, dann erscheint hier dein Bestwert.', 'No points yet – complete a lesson and your best score will show up here.')}</p>` + game;
+  return `<table class="hs click"><tr><th>Training</th><th>${tr('Bestwert', 'Best')}</th><th>WPM</th><th>${tr('Genauigkeit', 'Accuracy')}</th><th>${tr('Runden', 'Rounds')}</th></tr>
     ${modes.map((m) => { const b = store.data.scores[m][0]; return `<tr data-hs="${m}"><td>${modeLabel(m)}</td><td><b>${fmt(b.score)}</b></td>
       <td>${b.wpm}</td><td>${b.acc} %</td><td>${store.data.scores[m].length}</td></tr>`; }).join('')}</table>
     <div id="hsDetail"></div>${game}`;
@@ -608,18 +621,18 @@ function scoreResult(r) {
   if (r.score >= 5000) unlock('score5k');
   if (r.score >= 10000) unlock('score10k');
   store.save();
-  if (place === 1 && prevBest > 0) { toast('🏆 Neuer Rekord!', `${fmt(r.score)} Punkte – vorher ${fmt(prevBest)}`); beep(880, 0.1, 0.05); setTimeout(() => beep(1320, 0.15, 0.05), 110); }
-  const ghostMsg = r.ghost === 'won' ? '<b style="color:var(--ok)">👻 Geist geschlagen – du warst vor ihm im Ziel!</b>'
-    : r.ghost === 'lost' ? '<span class="muted">👻 Der Geist war schneller im Ziel.</span>' : '';
-  const placeMsg = place === 1 ? (prevBest ? '🏆 Neuer Rekord!' : '🏆 Erster Eintrag – ab der nächsten Runde läuft dein Geist mit.')
-    : place ? `Platz ${place} der Bestenliste` : `Nicht in den Top ${store.data.scores[r.mode].length}`;
+  if (place === 1 && prevBest > 0) { toast(tr('🏆 Neuer Rekord!', '🏆 New record!'), tr(`${fmt(r.score)} Punkte – vorher ${fmt(prevBest)}`, `${fmt(r.score)} points – previously ${fmt(prevBest)}`)); beep(880, 0.1, 0.05); setTimeout(() => beep(1320, 0.15, 0.05), 110); }
+  const ghostMsg = r.ghost === 'won' ? `<b style="color:var(--ok)">${tr('👻 Geist geschlagen – du warst vor ihm im Ziel!', '👻 Ghost beaten – you finished ahead of it!')}</b>`
+    : r.ghost === 'lost' ? `<span class="muted">${tr('👻 Der Geist war schneller im Ziel.', '👻 The ghost finished first.')}</span>` : '';
+  const placeMsg = place === 1 ? (prevBest ? tr('🏆 Neuer Rekord!', '🏆 New record!') : tr('🏆 Erster Eintrag – ab der nächsten Runde läuft dein Geist mit.', '🏆 First entry – from the next round on, your ghost runs along.'))
+    : place ? tr(`Platz ${place} der Bestenliste`, `Rank ${place} on the leaderboard`) : tr(`Nicht in den Top ${store.data.scores[r.mode].length}`, `Not in the top ${store.data.scores[r.mode].length}`);
   return `<div class="card score">
       <div class="row" style="justify-content:space-between;align-items:flex-end">
-        <div><div class="caps muted" style="font-size:11px">Punkte</div><div class="big">${fmt(r.score)}</div>
-          <div class="muted" style="font-size:12px">${fmt(r.points)} Trefferpunkte × ${r.tempo.toFixed(2).replace('.', ',')} Tempofaktor</div></div>
+        <div><div class="caps muted" style="font-size:11px">${tr('Punkte', 'Points')}</div><div class="big">${fmt(r.score)}</div>
+          <div class="muted" style="font-size:12px">${tr(`${fmt(r.points)} Trefferpunkte × ${dec(r.tempo, 2)} Tempofaktor`, `${fmt(r.points)} hit points × ${dec(r.tempo, 2)} tempo factor`)}</div></div>
         <div style="text-align:right"><div style="font-size:18px">${placeMsg}</div>${ghostMsg}</div>
       </div>
-      <h3 style="margin-top:16px">Bestenliste: ${modeLabel(r.mode)}</h3>
+      <h3 style="margin-top:16px">${tr('Bestenliste', 'Leaderboard')}: ${modeLabel(r.mode)}</h3>
       ${highscoreTable(r.mode, entry)}
     </div>`;
 }
@@ -628,19 +641,19 @@ function resultScreen(title, r, extraHtml, again, next) {
   kbWrap.classList.add('hidden');
   const scoreHtml = scoreResult(r);
   view.innerHTML = `
-    <h1>${title}</h1><h2>Ergebnis</h2>
+    <h1>${title}</h1><h2>${tr('Ergebnis', 'Result')}</h2>
     ${scoreHtml}
     <div class="grid g4" style="margin-top:16px">
-      <div class="card stat"><div class="v">${r.wpm}</div><div class="l">Wörter / Min</div></div>
-      <div class="card stat"><div class="v">${r.acc} %</div><div class="l">Genauigkeit</div></div>
-      <div class="card stat"><div class="v">×${r.maxCombo}</div><div class="l">Beste Combo</div></div>
-      <div class="card stat"><div class="v">+${r.xp}</div><div class="l">XP verdient</div></div>
+      <div class="card stat"><div class="v">${r.wpm}</div><div class="l">${tr('Wörter / Min', 'Words / min')}</div></div>
+      <div class="card stat"><div class="v">${r.acc} %</div><div class="l">${tr('Genauigkeit', 'Accuracy')}</div></div>
+      <div class="card stat"><div class="v">×${r.maxCombo}</div><div class="l">${tr('Beste Combo', 'Best combo')}</div></div>
+      <div class="card stat"><div class="v">+${r.xp}</div><div class="l">${tr('XP verdient', 'XP earned')}</div></div>
     </div>
     <div style="margin:22px 0">${extraHtml || ''}</div>
     <div class="row">
-      <button class="btn" id="again">Nochmal</button>
-      ${next ? '<button class="btn ghost" id="next">Nächste Lektion →</button>' : ''}
-      <button class="btn ghost" id="home">Zur Schmiede</button>
+      <button class="btn" id="again">${tr('Nochmal', 'Again')}</button>
+      ${next ? `<button class="btn ghost" id="next">${tr('Nächste Lektion →', 'Next lesson →')}</button>` : ''}
+      <button class="btn ghost" id="home">${tr('Zur Schmiede', 'To the Forge')}</button>
     </div>`;
   $('#again').onclick = again;
   if (next) $('#next').onclick = next;
@@ -670,8 +683,9 @@ function startLesson(idx) {
     store.save();
     renderRank();
     const extra = `<div class="card"><div class="row" style="font-size:28px">${starHtml(stars)}</div>
-      <p class="muted">Ziel für 3 Sterne: ≥ ${targetWpm(idx)} WPM bei ≥ 97 % Genauigkeit · 2 Sterne: ≥ ${Math.round(targetWpm(idx) * .75)} WPM / 93 % · 1 Stern: ≥ 85 % Genauigkeit.
-      ${stars === 0 ? '<br><b style="color:var(--bad)">Langsamer tippen, sauberer treffen – dann klappt’s.</b>' : ''}
+      <p class="muted">${tr(`Ziel für 3 Sterne: ≥ ${targetWpm(idx)} WPM bei ≥ 97 % Genauigkeit · 2 Sterne: ≥ ${Math.round(targetWpm(idx) * .75)} WPM / 93 % · 1 Stern: ≥ 85 % Genauigkeit.`,
+        `Goal for 3 stars: ≥ ${targetWpm(idx)} WPM at ≥ 97 % accuracy · 2 stars: ≥ ${Math.round(targetWpm(idx) * .75)} WPM / 93 % · 1 star: ≥ 85 % accuracy.`)}
+      ${stars === 0 ? `<br><b style="color:var(--bad)">${tr('Langsamer tippen, sauberer treffen – dann klappt’s.', 'Type slower, hit cleaner – then you’ll make it.')}</b>` : ''}
       Bonus: +${bonus} XP</p></div>`;
     const hasNext = idx + 1 < LESSONS.length && lessonUnlocked(idx + 1);
     resultScreen(L.title, r, extra, () => startLesson(idx), hasNext ? () => startLesson(idx + 1) : null);
@@ -680,12 +694,12 @@ function startLesson(idx) {
 
 function startWeakTraining() {
   const weak = store.weakChars();
-  typingScreen('Schwachstellen', weak.length ? `Fokus auf: ${weak.join(' ')}` : 'Noch zu wenig Daten – gemischtes Training', generateWeakText(weak), (r) => {
+  typingScreen(tr('Schwachstellen', 'Weak spots'), weak.length ? tr(`Fokus auf: ${weak.join(' ')}`, `Focus on: ${weak.join(' ')}`) : tr('Noch zu wenig Daten – gemischtes Training', 'Not enough data yet – mixed training'), generateWeakText(weak), (r) => {
     store.data.xp += r.xp;
     store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'weak' });
     checkGlobalAchievements(r);
     store.save(); renderRank();
-    resultScreen('Schwachstellen-Training', r, '', startWeakTraining);
+    resultScreen(tr('Schwachstellen-Training', 'Weak-spot training'), r, '', startWeakTraining);
   }, () => go('home'), 'weak');
 }
 
@@ -708,7 +722,7 @@ const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>'
 
 function addCustomText(title, raw) {
   const text = sanitize(raw);
-  if (text.length < 20) { toast('Text zu kurz', 'Mindestens 20 tippbare Zeichen.'); return false; }
+  if (text.length < 20) { toast(tr('Text zu kurz', 'Text too short'), tr('Mindestens 20 tippbare Zeichen.', 'At least 20 typeable characters.')); return false; }
   store.data.customTexts.push({ id: Date.now().toString(36), title: title.trim() || text.slice(0, 30), text, pos: 0 });
   store.save();
   return true;
@@ -719,13 +733,13 @@ function startCustom(id) {
   if (!T) return go('lessons');
   const c = chunkAt(T.text, T.pos);
   const pct = Math.round((T.pos / T.text.length) * 100);
-  typingScreen(esc(T.title), `Eigener Text · ${pct} % geschafft`, c.text, (r) => {
+  typingScreen(esc(T.title), tr(`Eigener Text · ${pct} % geschafft`, `Custom text · ${pct} % done`), c.text, (r) => {
     T.pos = c.next;
     store.data.xp += r.xp;
     store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'custom' });
     checkGlobalAchievements(r);
     store.save(); renderRank();
-    resultScreen(esc(T.title), r, c.next === 0 ? '<p class="muted">Text komplett getippt – nächste Runde beginnt von vorn.</p>' : '',
+    resultScreen(esc(T.title), r, c.next === 0 ? `<p class="muted">${tr('Text komplett getippt – nächste Runde beginnt von vorn.', 'Text fully typed – the next round starts from the beginning.')}</p>` : '',
       () => { T.pos = Math.max(0, T.text.lastIndexOf(c.text)); startCustom(id); }, () => startCustom(id));
   }, () => go('lessons'), 'custom');
 }
@@ -736,14 +750,14 @@ function renderKeyProgress() {
   const keys = store.trackedKeys();
   const pickEl = $('#keyPick'), chart = $('#keyChart');
   if (!pickEl) return;
-  if (!keys.length) { chart.innerHTML = '<p class="muted">Noch keine Daten – tippe ein paar Lektionen.</p>'; return; }
+  if (!keys.length) { chart.innerHTML = `<p class="muted">${tr('Noch keine Daten – tippe ein paar Lektionen.', 'No data yet – type a few lessons.')}</p>`; return; }
   if (!keys.includes(selectedKey)) selectedKey = store.weakChars(1)[0] || keys[0];
   pickEl.innerHTML = keys.slice(0, 40).map((k) =>
     `<button class="btn ghost keychip ${k === selectedKey ? 'on' : ''}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
   pickEl.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { selectedKey = b.dataset.k; renderKeyProgress(); }; });
 
   const h = store.keyHistory(selectedKey);
-  if (h.length < 1) { chart.innerHTML = `<p class="muted">Für „${esc(selectedKey)}“ gibt es noch zu wenig Anschläge pro Tag.</p>`; return; }
+  if (h.length < 1) { chart.innerHTML = `<p class="muted">${tr(`Für „${esc(selectedKey)}“ gibt es noch zu wenig Anschläge pro Tag.`, `Not enough keystrokes per day for “${esc(selectedKey)}” yet.`)}</p>`; return; }
   const W = 600, H = 140, pad = 24;
   const x = (i) => pad + (h.length === 1 ? (W - 2 * pad) / 2 : (i / (h.length - 1)) * (W - 2 * pad));
   const maxErr = Math.max(0.1, ...h.map((d) => d.err));
@@ -752,14 +766,14 @@ function renderKeyProgress() {
   const yA = (d) => H - pad - (d.avg / maxAvg) * (H - 2 * pad);
   const line = (f, col) => h.length > 1
     ? `<polyline points="${h.map((d, i) => `${x(i)},${f(d)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5"/>` : '';
-  const dots = (f, col) => h.map((d, i) => `<circle cx="${x(i)}" cy="${f(d)}" r="3.5" fill="${col}"><title>${d.date}: ${Math.round(d.err * 100)} % Fehler, ${Math.round(d.avg)} ms, ${d.n} Anschläge</title></circle>`).join('');
+  const dots = (f, col) => h.map((d, i) => `<circle cx="${x(i)}" cy="${f(d)}" r="3.5" fill="${col}"><title>${d.date}: ${tr(`${Math.round(d.err * 100)} % Fehler, ${Math.round(d.avg)} ms, ${d.n} Anschläge`, `${Math.round(d.err * 100)} % errors, ${Math.round(d.avg)} ms, ${d.n} keystrokes`)}</title></circle>`).join('');
   const first = h[0], last = h[h.length - 1];
   const trend = (a, b, unit, f) => { const dlt = f(b) - f(a); return `${f(b)} ${unit} <span style="color:${dlt <= 0 ? 'var(--good, #4ade80)' : 'var(--bad, #f87171)'}">(${dlt > 0 ? '+' : ''}${dlt})</span>`; };
   chart.innerHTML = `<div class="row" style="gap:24px">
-      <div><span class="caps muted" style="font-size:11px">Taste</span><div style="font-size:32px;font-family:monospace">${esc(selectedKey)}</div></div>
-      <div><span class="caps muted" style="font-size:11px">Fehlerquote</span><div>${trend(first, last, '%', (d) => Math.round(d.err * 100))}</div></div>
-      <div><span class="caps muted" style="font-size:11px">Zeit / Anschlag</span><div>${trend(first, last, 'ms', (d) => Math.round(d.avg))}</div></div>
-      <div><span class="caps muted" style="font-size:11px">Tage</span><div>${h.length}</div></div></div>
+      <div><span class="caps muted" style="font-size:11px">${tr('Taste', 'Key')}</span><div style="font-size:32px;font-family:monospace">${esc(selectedKey)}</div></div>
+      <div><span class="caps muted" style="font-size:11px">${tr('Fehlerquote', 'Error rate')}</span><div>${trend(first, last, '%', (d) => Math.round(d.err * 100))}</div></div>
+      <div><span class="caps muted" style="font-size:11px">${tr('Zeit / Anschlag', 'Time / keystroke')}</span><div>${trend(first, last, 'ms', (d) => Math.round(d.avg))}</div></div>
+      <div><span class="caps muted" style="font-size:11px">${tr('Tage', 'Days')}</span><div>${h.length}</div></div></div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:160px;margin-top:8px">
       <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#333"/>
       ${line(yE, '#f87171')}${line(yA, '#ff9f1f')}${dots(yE, '#f87171')}${dots(yA, '#ff9f1f')}
@@ -790,21 +804,21 @@ const views = {
     const avgWpm = last.length ? Math.round(last.reduce((a, h) => a + h.wpm, 0) / last.length) : 0;
     const mins = d.minutesToday.date === new Date().toISOString().slice(0, 10) ? Math.round(d.minutesToday.ms / 60000) : 0;
     view.innerHTML = `
-      <h1>Willkommen in der Schmiede</h1>
-      <h2>${r.name} · Level ${r.level}${r.next ? ` · noch ${r.next.xp - d.xp} XP bis ${r.next.name}` : ''}</h2>
+      <h1>${tr('Willkommen in der Schmiede', 'Welcome to the Forge')}</h1>
+      <h2>${r.name} · Level ${r.level}${r.next ? tr(` · noch ${r.next.xp - d.xp} XP bis ${r.next.name}`, ` · ${r.next.xp - d.xp} XP to ${r.next.name}`) : ''}</h2>
       <div class="grid g4">
-        <div class="card stat"><div class="v">🔥 ${d.streak.count}</div><div class="l">Tage in Folge</div></div>
-        <div class="card stat"><div class="v">${avgWpm}</div><div class="l">Ø WPM (letzte 10)</div></div>
-        <div class="card stat"><div class="v">${mins}/${d.settings.dailyGoal}</div><div class="l">Minuten heute</div>
+        <div class="card stat"><div class="v">🔥 ${d.streak.count}</div><div class="l">${tr('Tage in Folge', 'Day streak')}</div></div>
+        <div class="card stat"><div class="v">${avgWpm}</div><div class="l">${tr('Ø WPM (letzte 10)', 'Ø WPM (last 10)')}</div></div>
+        <div class="card stat"><div class="v">${mins}/${d.settings.dailyGoal}</div><div class="l">${tr('Minuten heute', 'Minutes today')}</div>
           <div class="bar"><i style="width:${Math.min(100, (mins / d.settings.dailyGoal) * 100)}%"></i></div></div>
         <div class="card stat"><div class="v">${Object.keys(d.achievements).length}/${ACHIEVEMENTS.length}</div><div class="l">Achievements</div></div>
       </div>
       <div class="row" style="margin-top:22px">
-        <button class="btn" id="cont">▶ Weiter: ${LESSONS[nextIdx].title}</button>
-        <button class="btn ghost" id="weak">Schwachstellen trainieren</button>
-        <button class="btn ghost" id="game">Funkenregen spielen</button>
+        <button class="btn" id="cont">▶ ${tr('Weiter', 'Continue')}: ${LESSONS[nextIdx].title}</button>
+        <button class="btn ghost" id="weak">${tr('Schwachstellen trainieren', 'Train weak spots')}</button>
+        <button class="btn ghost" id="game">${tr('Funkenregen spielen', 'Play Spark Rain')}</button>
       </div>
-      <p class="muted" style="margin-top:18px">Leg die Finger auf die Grundreihe: <b>A S D F</b> – <b>J K L Ö</b>. Die Farben zeigen, welcher Finger welche Taste drückt.</p>`;
+      <p class="muted" style="margin-top:18px">${tr('Leg die Finger auf die Grundreihe: <b>A S D F</b> – <b>J K L Ö</b>. Die Farben zeigen, welcher Finger welche Taste drückt.', 'Place your fingers on the home row: <b>A S D F</b> – <b>J K L Ö</b>. The colors show which finger presses which key.')}</p>`;
     $('#cont').onclick = () => startLesson(nextIdx);
     $('#weak').onclick = startWeakTraining;
     $('#game').onclick = () => go('game');
@@ -812,36 +826,36 @@ const views = {
 
   lessons() {
     kbWrap.classList.add('hidden');
-    view.innerHTML = `<h1>Lektionen</h1><h2>Von der Grundreihe zum Meisterschmied</h2>
+    view.innerHTML = `<h1>${tr('Lektionen', 'Lessons')}</h1><h2>${tr('Von der Grundreihe zum Meisterschmied', 'From the home row to master smith')}</h2>
       <div class="grid g3">${LESSONS.map((l, i) => {
         const st = store.data.lessons[l.id];
         const open = lessonUnlocked(i);
         return `<div class="card lesson ${open ? '' : 'locked'}" data-i="${i}">
           <div class="num">${i + 1}</div>
-          <div class="t">${l.title}<div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : open ? 'Neu' : '🔒 Gesperrt'}</div></div>
+          <div class="t">${l.title}<div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : open ? tr('Neu', 'New') : tr('🔒 Gesperrt', '🔒 Locked')}</div></div>
           ${starHtml(st?.stars || 0)}</div>${bossCard(i)}`;
       }).join('')}</div>
-      <h2 style="margin-top:28px">Code-Schmiede</h2>
-      <p class="muted">Sonderzeichen fürs Programmieren – Klammern, Operatoren und AltGr-Zeichen wie { } [ ] \\ | ~ @</p>
+      <h2 style="margin-top:28px">${tr('Code-Schmiede', 'Code Forge')}</h2>
+      <p class="muted">${tr('Sonderzeichen fürs Programmieren – Klammern, Operatoren und AltGr-Zeichen wie { } [ ] \\ | ~ @', 'Special characters for programming – brackets, operators and AltGr characters like { } [ ] \\ | ~ @')}</p>
       <div class="grid g3">${CODE_LEVELS.map((l, i) => {
         const st = store.data.code[i];
         return `<div class="card lesson" data-code="${i}">
           <div class="num">{${i + 1}}</div>
           <div class="t">${l.title}<div class="muted" style="font-size:12px;font-family:monospace">${esc(l.chars)}</div>
-          <div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : 'Neu'}</div></div></div>`;
+          <div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : tr('Neu', 'New')}</div></div></div>`;
       }).join('')}</div>
-      <h2 style="margin-top:28px">Eigene Texte</h2>
+      <h2 style="margin-top:28px">${tr('Eigene Texte', 'Custom texts')}</h2>
       <div class="grid g3">${store.data.customTexts.map((t) => `<div class="card lesson" data-custom="${t.id}">
           <div class="num">📄</div>
-          <div class="t">${esc(t.title)}<div class="muted" style="font-size:12px">${t.text.length} Zeichen · ${Math.round((t.pos / t.text.length) * 100)} %</div></div>
-          <button class="btn ghost" data-del="${t.id}" title="Löschen">✕</button></div>`).join('')}</div>
+          <div class="t">${esc(t.title)}<div class="muted" style="font-size:12px">${t.text.length} ${tr('Zeichen', 'characters')} · ${Math.round((t.pos / t.text.length) * 100)} %</div></div>
+          <button class="btn ghost" data-del="${t.id}" title="${tr('Löschen', 'Delete')}">✕</button></div>`).join('')}</div>
       <div class="card" style="margin-top:12px">
-        <input id="ctTitle" class="input" placeholder="Titel (optional)" style="width:100%;margin-bottom:8px">
-        <textarea id="ctText" class="input" rows="5" placeholder="Text hier einfügen – oder eine .txt-Datei laden" style="width:100%"></textarea>
+        <input id="ctTitle" class="input" placeholder="${tr('Titel (optional)', 'Title (optional)')}" style="width:100%;margin-bottom:8px">
+        <textarea id="ctText" class="input" rows="5" placeholder="${tr('Text hier einfügen – oder eine .txt-Datei laden', 'Paste text here – or load a .txt file')}" style="width:100%"></textarea>
         <div class="row" style="margin-top:8px">
-          <button class="btn" id="ctAdd">Text hinzufügen</button>
-          <label class="btn ghost">.txt laden<input type="file" id="ctFile" accept=".txt,.md,text/plain" hidden></label>
-          <span class="muted" style="font-size:12px">Nicht tippbare Zeichen werden entfernt, „Anführungszeichen“ und Gedankenstriche umgewandelt.</span>
+          <button class="btn" id="ctAdd">${tr('Text hinzufügen', 'Add text')}</button>
+          <label class="btn ghost">${tr('.txt laden', 'Load .txt')}<input type="file" id="ctFile" accept=".txt,.md,text/plain" hidden></label>
+          <span class="muted" style="font-size:12px">${tr('Nicht tippbare Zeichen werden entfernt, „Anführungszeichen“ und Gedankenstriche umgewandelt.', 'Untypeable characters are removed, “quotation marks” and dashes are converted.')}</span>
         </div>
       </div>`;
     view.querySelectorAll('.lesson[data-i]').forEach((el) => {
@@ -855,7 +869,7 @@ const views = {
     view.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
-        if (!confirm('Diesen Text löschen?')) return;
+        if (!confirm(tr('Diesen Text löschen?', 'Delete this text?'))) return;
         store.data.customTexts = store.data.customTexts.filter((t) => t.id !== b.dataset.del);
         store.save(); views.lessons();
       };
@@ -881,22 +895,22 @@ const views = {
       m.push([t.code, `hsl(${hue} 85% 50%)`]);
     }
     leds.set(m);
-    fingerHint.textContent = 'Heatmap: grün = sicher, rot = viele Fehler';
+    fingerHint.textContent = tr('Heatmap: grün = sicher, rot = viele Fehler', 'Heatmap: green = confident, red = many errors');
     const h = store.data.history.slice(-40);
     const maxW = Math.max(30, ...h.map((x) => x.wpm));
     const pts = h.map((x, i) => `${(i / Math.max(1, h.length - 1)) * 600},${120 - (x.wpm / maxW) * 110}`).join(' ');
-    view.innerHTML = `<h1>Statistik</h1><h2>Dein Fortschritt</h2>
+    view.innerHTML = `<h1>${tr('Statistik', 'Stats')}</h1><h2>${tr('Dein Fortschritt', 'Your progress')}</h2>
       <div class="grid g3">
-        <div class="card" style="grid-column:span 2"><div class="caps muted" style="font-size:11px">WPM-Verlauf (letzte ${h.length} Runden)</div>
+        <div class="card" style="grid-column:span 2"><div class="caps muted" style="font-size:11px">${tr(`WPM-Verlauf (letzte ${h.length} Runden)`, `WPM history (last ${h.length} rounds)`)}</div>
           <svg viewBox="0 0 600 125" style="width:100%;height:140px">${h.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#ff5a1f" stroke-width="2.5"/>` : ''}
           <text x="0" y="10" fill="#8b8b93" font-size="10">${maxW} WPM</text></svg></div>
-        <div class="card"><div class="caps muted" style="font-size:11px">Schwächste Tasten</div>
+        <div class="card"><div class="caps muted" style="font-size:11px">${tr('Schwächste Tasten', 'Weakest keys')}</div>
           <div style="font-size:28px;font-family:monospace;margin-top:10px">${store.weakChars().join(' ') || '–'}</div></div>
       </div>
-      <h2 style="margin-top:24px">Fortschritt pro Taste</h2>
+      <h2 style="margin-top:24px">${tr('Fortschritt pro Taste', 'Progress per key')}</h2>
       <div class="card"><div id="keyPick" class="row" style="flex-wrap:wrap;gap:6px"></div>
         <div id="keyChart" style="margin-top:12px"></div>
-        <p class="muted" style="font-size:12px">Tipp: Klicke auf eine Taste der Bildschirmtastatur. Rot = Fehlerquote, Orange = Zeit pro Anschlag.</p></div>
+        <p class="muted" style="font-size:12px">${tr('Tipp: Klicke auf eine Taste der Bildschirmtastatur. Rot = Fehlerquote, Orange = Zeit pro Anschlag.', 'Tip: Click a key on the on-screen keyboard. Red = error rate, orange = time per keystroke.')}</p></div>
       <h2 style="margin-top:24px">Highscores</h2>
       <div class="card">${highscoreOverview()}</div>
       <h2 style="margin-top:24px">Achievements</h2>
@@ -916,44 +930,52 @@ const views = {
   settings() {
     kbWrap.classList.add('hidden');
     const s = store.data.settings;
-    view.innerHTML = `<h1>Einstellungen</h1><h2>App & Hardware</h2>
+    view.innerHTML = `<h1>${tr('Einstellungen', 'Settings')}</h1><h2>App & Hardware</h2>
+      <div class="card row" style="margin-bottom:14px;gap:12px">
+        <label for="sLang"><b>Sprache / Language</b></label>
+        <select id="sLang" class="input">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      </div>
       <div class="grid g3">
         <div class="card">
           <h3>Training</h3>
-          <label class="toggle"><input type="checkbox" id="sLed" ${s.led ? 'checked' : ''}> Nächste Taste beleuchten</label>
-          <label class="toggle"><input type="checkbox" id="sFc" ${s.fingerColors ? 'checked' : ''}> Fingerfarben anzeigen</label>
+          <label class="toggle"><input type="checkbox" id="sLed" ${s.led ? 'checked' : ''}> ${tr('Nächste Taste beleuchten', 'Light up next key')}</label>
+          <label class="toggle"><input type="checkbox" id="sFc" ${s.fingerColors ? 'checked' : ''}> ${tr('Fingerfarben anzeigen', 'Show finger colors')}</label>
           <label class="toggle"><input type="checkbox" id="sSnd" ${s.sound ? 'checked' : ''}> Sound</label>
-          <label class="toggle"><input type="checkbox" id="sGhost" ${s.ghost !== false ? 'checked' : ''}> Geist (beste Runde läuft mit)</label>
-          <label class="toggle">Tagesziel <input type="number" id="sGoal" min="1" max="120" value="${s.dailyGoal}" style="width:60px"> Minuten</label>
+          <label class="toggle"><input type="checkbox" id="sGhost" ${s.ghost !== false ? 'checked' : ''}> ${tr('Geist (beste Runde läuft mit)', 'Ghost (best run races along)')}</label>
+          <label class="toggle">${tr('Tagesziel', 'Daily goal')} <input type="number" id="sGoal" min="1" max="120" value="${s.dailyGoal}" style="width:60px"> ${tr('Minuten', 'minutes')}</label>
         </div>
         <div class="card" style="grid-column:span 2">
           <h3>ANVIL LEDs</h3>
-          <p class="muted">Die nächste Taste leuchtet in der Farbe des zuständigen Fingers, bei einem Fehler blinkt sie kurz rot.
+          <p class="muted">${tr(`Die nächste Taste leuchtet in der Farbe des zuständigen Fingers, bei einem Fehler blinkt sie kurz rot.
           Beim Ausschalten oder Schließen der App kommt deine normale Beleuchtung zurück.
           Einmal „Tastatur verbinden“ und die Ausgabe einschalten – danach verbindet sich die App bei jedem Start selbst.
-          Die übrigen Knöpfe dienen nur der Fehlersuche.</p>
-          <div class="row"><button class="btn" id="hidConnect">Tastatur verbinden</button>
-          <button class="btn ghost" id="hidProbe">Kanal prüfen</button>
-          <button class="btn ghost" id="hidKeyTest">Tastentest (A blau)</button>
-          <button class="btn ghost" id="hidMapTest">Zuordnung prüfen</button>
-          <button class="btn ghost" id="hidWalk">Lauflicht (alle Tasten)</button>
+          Die übrigen Knöpfe dienen nur der Fehlersuche.`, `The next key lights up in the color of the finger responsible for it, and briefly flashes red on a mistake.
+          When you switch the output off or close the app, your normal lighting comes back.
+          Click “Connect keyboard” once and switch the output on – after that the app connects by itself on every start.
+          The other buttons are only for troubleshooting.`)}</p>
+          <div class="row"><button class="btn" id="hidConnect">${tr('Tastatur verbinden', 'Connect keyboard')}</button>
+          <button class="btn ghost" id="hidProbe">${tr('Kanal prüfen', 'Check channel')}</button>
+          <button class="btn ghost" id="hidKeyTest">${tr('Tastentest (A blau)', 'Key test (A blue)')}</button>
+          <button class="btn ghost" id="hidMapTest">${tr('Zuordnung prüfen', 'Check mapping')}</button>
+          <button class="btn ghost" id="hidWalk">${tr('Lauflicht (alle Tasten)', 'Chase light (all keys)')}</button>
           <button class="btn ghost" id="hidStatus">Status</button>
-          <label class="toggle"><input type="checkbox" id="hidOn" ${hid.enabled ? 'checked' : ''}> LED-Ausgabe an Tastatur senden</label></div>
-          <pre id="hidInfo">${hid.device ? JSON.stringify(hid.info(), null, 2) : hid.supported ? 'Nicht verbunden.' : 'WebHID nicht verfügbar.'}</pre>
+          <label class="toggle"><input type="checkbox" id="hidOn" ${hid.enabled ? 'checked' : ''}> ${tr('LED-Ausgabe an Tastatur senden', 'Send LED output to keyboard')}</label></div>
+          <pre id="hidInfo">${hid.device ? JSON.stringify(hid.info(), null, 2) : hid.supported ? tr('Nicht verbunden.', 'Not connected.') : tr('WebHID nicht verfügbar.', 'WebHID not available.')}</pre>
         </div>
         <div class="card">
-          <h3>Daten</h3>
-          <p class="muted">Fortschritt wird lokal gespeichert.</p>
-          <button class="btn ghost" id="reset">Fortschritt zurücksetzen</button>
+          <h3>${tr('Daten', 'Data')}</h3>
+          <p class="muted">${tr('Fortschritt wird lokal gespeichert.', 'Progress is stored locally.')}</p>
+          <button class="btn ghost" id="reset">${tr('Fortschritt zurücksetzen', 'Reset progress')}</button>
         </div>
       </div>`;
+    $('#sLang').onchange = (e) => setLang(e.target.value);
     const bind = (id, key) => { $(id).onchange = (e) => { s[key] = e.target.checked; store.save(); applyFingerColors(); }; };
     bind('#sLed', 'led'); bind('#sFc', 'fingerColors'); bind('#sSnd', 'sound'); bind('#sGhost', 'ghost');
     $('#sGoal').onchange = (e) => { s.dailyGoal = Math.max(1, +e.target.value || 10); store.save(); };
     $('#hidOn').onchange = async (e) => {
       if (e.target.checked && !hid.device) {
         e.target.checked = false;
-        $('#hidInfo').textContent = 'Bitte zuerst "Tastatur verbinden".';
+        $('#hidInfo').textContent = tr('Bitte zuerst "Tastatur verbinden".', 'Please "Connect keyboard" first.');
         return;
       }
       hid.autoOn = e.target.checked;
@@ -961,35 +983,35 @@ const views = {
     };
     $('#hidConnect').onclick = async () => {
       try { $('#hidInfo').textContent = JSON.stringify(await hid.connect(), null, 2); }
-      catch (err) { $('#hidInfo').textContent = 'Fehler: ' + err.message; }
+      catch (err) { $('#hidInfo').textContent = tr('Fehler: ', 'Error: ') + err.message; }
     };
     $('#hidProbe').onclick = async () => {
-      $('#hidInfo').textContent = 'Frage Tastatur ab …';
+      $('#hidInfo').textContent = tr('Frage Tastatur ab …', 'Querying keyboard …');
       try { $('#hidInfo').textContent = JSON.stringify(await hid.probe(), null, 2); }
-      catch (err) { $('#hidInfo').textContent = 'Fehler: ' + err.message; }
+      catch (err) { $('#hidInfo').textContent = tr('Fehler: ', 'Error: ') + err.message; }
     };
     $('#hidStatus').onclick = () => { $('#hidInfo').textContent = JSON.stringify(hid.status(), null, 2); };
     $('#hidKeyTest').onclick = async () => {
-      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      if (!hid.device) { $('#hidInfo').textContent = tr('Bitte zuerst die Tastatur verbinden.', 'Please connect the keyboard first.'); return; }
       const info = $('#hidInfo');
       hid.log.length = 0;
       try { info.textContent = await hid.keyTest((q) => confirm(q), (t) => { info.textContent = t; }); }
-      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+      catch (err) { info.textContent = tr('Fehler: ', 'Error: ') + err.message + '\n\n' + hid.rawLog(20); }
     };
     $('#hidWalk').onclick = async () => {
-      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      if (!hid.device) { $('#hidInfo').textContent = tr('Bitte zuerst die Tastatur verbinden.', 'Please connect the keyboard first.'); return; }
       const info = $('#hidInfo');
       try { info.textContent = await hid.walkTest((t) => { info.textContent = t; }); }
-      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+      catch (err) { info.textContent = tr('Fehler: ', 'Error: ') + err.message + '\n\n' + hid.rawLog(20); }
     };
     $('#hidMapTest').onclick = async () => {
-      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      if (!hid.device) { $('#hidInfo').textContent = tr('Bitte zuerst die Tastatur verbinden.', 'Please connect the keyboard first.'); return; }
       const info = $('#hidInfo');
-      info.textContent = 'Esc, F, J und Pfeil rechts leuchten jetzt 4 Sekunden weiß …';
+      info.textContent = tr('Esc, F, J und Pfeil rechts leuchten jetzt 4 Sekunden weiß …', 'Esc, F, J and Right arrow now light up white for 4 seconds …');
       try { info.textContent = await hid.mapTest(); }
-      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+      catch (err) { info.textContent = tr('Fehler: ', 'Error: ') + err.message + '\n\n' + hid.rawLog(20); }
     };
-    $('#reset').onclick = () => { if (confirm('Wirklich den gesamten Fortschritt löschen?')) { store.reset(); renderRank(); go('home'); } };
+    $('#reset').onclick = () => { if (confirm(tr('Wirklich den gesamten Fortschritt löschen?', 'Really delete all progress?'))) { store.reset(); renderRank(); go('home'); } };
   },
 };
 
@@ -1007,11 +1029,11 @@ function startGame() {
   view.classList.add('fill');
   const maxLesson = LESSONS.reduce((m, l, i) => (store.data.lessons[l.id] ? i : m), 0);
   view.innerHTML = `<div class="row" style="justify-content:space-between">
-      <div><h1>Funkenregen</h1><h2>Tippe die Wörter, bevor sie auf den Amboss fallen · Highscore ${store.data.gameHigh}</h2></div>
-      <div class="hud"><div>Punkte<b id="gScore">0</b></div><div>Leben<b id="gLives">❤❤❤</b></div><div>Stufe<b id="gLvl">1</b></div></div>
+      <div><h1>${tr('Funkenregen', 'Spark Rain')}</h1><h2>${tr('Tippe die Wörter, bevor sie auf den Amboss fallen', 'Type the words before they hit the anvil')} · Highscore ${fmt(store.data.gameHigh || 0)}</h2></div>
+      <div class="hud"><div>${tr('Punkte', 'Points')}<b id="gScore">0</b></div><div>${tr('Leben', 'Lives')}<b id="gLives">❤❤❤</b></div><div>${tr('Stufe', 'Level')}<b id="gLvl">1</b></div></div>
     </div>
     <div class="arena" id="arena"><div class="floor"></div>
-      <div class="overlay" id="ov"><div><h1>Bereit?</h1><p class="muted">Leertaste zum Starten</p></div></div></div>`;
+      <div class="overlay" id="ov"><div><h1>${tr('Bereit?', 'Ready?')}</h1><p class="muted">${tr('Leertaste zum Starten', 'Press Space to start')}</p></div></div></div>`;
   const arena = $('#arena');
   let pool = gameWords(maxLesson), pi = 0;
   let words = [], buf = '', score = 0, lives = 3, lvl = 1, spawnT = 0, running = false, lastT = 0, typed = 0;
@@ -1078,8 +1100,8 @@ function startGame() {
     store.touchStreak(1);
     if (score >= 500) unlock('game500');
     store.save(); renderRank();
-    arena.insertAdjacentHTML('beforeend', `<div class="overlay"><div><h1>${best ? 'Neuer Highscore!' : 'Game Over'}</h1>
-      <p>${score} Punkte · +${xp} XP · ${typed} Wörter</p><p class="muted">Leertaste für neue Runde</p></div></div>`);
+    arena.insertAdjacentHTML('beforeend', `<div class="overlay"><div><h1>${best ? tr('Neuer Highscore!', 'New high score!') : 'Game Over'}</h1>
+      <p>${tr(`${fmt(score)} Punkte · +${xp} XP · ${typed} Wörter`, `${fmt(score)} points · +${xp} XP · ${typed} word${typed === 1 ? '' : 's'}`)}</p><p class="muted">${tr('Leertaste für neue Runde', 'Press Space for a new round')}</p></div></div>`);
     activeHandler = (e) => { if (e.key === ' ') startGame(); };
   }
 
@@ -1100,7 +1122,7 @@ function startGame() {
         sparks(done.x + done.text.length * 7, done.y + 14);
         done.el.remove(); words = words.filter((w) => w !== done);
         score += done.text.length * 10 * lvl; typed++; buf = '';
-        if (typed % 8 === 0) { lvl++; toast('Stufe ' + lvl, 'Die Funken fallen schneller!'); }
+        if (typed % 8 === 0) { lvl++; toast(tr('Stufe ', 'Level ') + lvl, tr('Die Funken fallen schneller!', 'The sparks fall faster!')); }
         beep(1000, 0.06, 0.03);
       }
     } else {

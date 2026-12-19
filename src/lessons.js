@@ -1,6 +1,7 @@
 // Lektionen & Textgenerator
+import { tr, lang } from './i18n.js';
 
-const WORDS = `
+const WORDS_DE = `
 der die das und ist ein eine nicht sich mit auf für als auch von dem den des bei aus nach wie war hat
 sie er es wir ihr ich du man noch nur schon sehr mehr hier dann denn doch so wenn weil aber oder
 alle als also an da dass dir dich mir mich sein seine haben habe werden wird kann muss soll will
@@ -20,7 +21,7 @@ apfel ampel affe zahl zehn zwei drei vier fünf sechs sieben acht neun elf zwöl
 tastatur taste finger schreiben tippen anvil amboss hammer funke feuer eisen stahl schmied
 `.trim().split(/\s+/);
 
-const SENTENCES = [
+const SENTENCES_DE = [
   'Der Schmied schlägt das heiße Eisen auf dem Amboss.',
   'Übung macht den Meister, auch beim Tippen.',
   'Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.',
@@ -33,23 +34,68 @@ const SENTENCES = [
   'Ein Funke genügt, um das Feuer zu entfachen.',
 ];
 
+// Englische Wortliste: nach Lektionsstufen sortiert, damit schon die frühen Stufen
+// (nur Grundreihe, dann + g h, + e i, + r u …) genug echte Wörter finden.
+const WORDS_EN = `
+as ad add adds dad dads sad fad fads sass
+ask asks all fall falls salad salads flask lad lads lass alas skald flak
+has had half gas flag flags glad hall halls shall dash hash flash glass lag sag hag gag
+he she is if did kid kids like life file side slide field shield idea sea see seed feel deal
+heal head lead leaf dish fish hide high skill fake lake sake shake jail age egg leg less self else
+our sure rule red read rug fire fur hire user far real hard dark rush free here rare rise ride
+fear hear dear large rage fridge drag grass safe use used dried hurl surf rider
+the that it at this first test start light right size zeal haze trust tree eat great heart taste
+their there these three true truth fist gift lift tie tired sit hit fit kit late gate state stage
+street strike still dust just jet zest third hurt after fight sheet
+two who work world word would hot tool sword wood forge go good old told so do to too how low slow
+show row grow flow glow hold gold door floor whole worker words water allow follow wire write wrist
+fork folk look took hook tower other sort short story fold forest load road
+quiet quite put part pot up top quest pour power paper press step pull push stop drop spot sport
+sharp spark ship shop speak keep deep help pipe quote squad equal group place sleep simple people
+come make much metal time home more most smith hammer camp case cold clear coal care class clock
+team match mark mild milk magic music some same small could school might cast mold claw
+anvil iron and in on one not new now no can then than when been best both blow board bench brave
+never even ever over seven bend bent bring brown bad bed big black blade burn but bold bone born
+brick open ten men win wind winter answer an into know long only thing think under until want
+again also because before between from give have little should such through what
+where which while with without wrong down turn learn finger train strong steel heavy shape
+yes you your yard year yet young yellow fix box six next text sky key day may way say play type
+lazy fox axe wax mix extra every very many style energy system body copy easy happy daily
+`.trim().split(/\s+/);
+
+const SENTENCES_EN = [
+  'The smith strikes the hot iron on the anvil.',
+  'Practice makes perfect, even when typing.',
+  'The quick brown fox jumps over the lazy dog.',
+  'Pack my box with five dozen liquor jugs.',
+  'Keep your fingers relaxed on the home row.',
+  'Every keystroke counts, and so does every second.',
+  'Today I type faster than I did yesterday.',
+  'How vexingly quick daft zebras jump!',
+  'With calm hands, the words flow best.',
+  'A single spark is enough to light the fire.',
+];
+
+const WORDS = lang === 'en' ? WORDS_EN : WORDS_DE;
+const SENTENCES = lang === 'en' ? SENTENCES_EN : SENTENCES_DE;
+
 // Jede Lektion schaltet neue Zeichen frei (kumulativ).
 export const LESSONS = [
-  { id: 'home-l', title: 'Grundstellung links', adds: 'asdf', hint: 'Zeigefinger auf F – die Erhebung fühlen.' },
-  { id: 'home-r', title: 'Grundstellung rechts', adds: 'jklö', hint: 'Zeigefinger auf J – auch hier die Erhebung.' },
-  { id: 'gh', title: 'Zeigefinger: G & H', adds: 'gh', hint: 'Zeigefinger kurz zur Mitte strecken, dann zurück.' },
-  { id: 'ei', title: 'Obere Reihe: E & I', adds: 'ei', hint: 'Mittelfinger nach oben.' },
-  { id: 'ru', title: 'Obere Reihe: R & U', adds: 'ru', hint: 'Zeigefinger nach oben.' },
-  { id: 'tz', title: 'Obere Reihe: T & Z', adds: 'tz', hint: 'Zeigefinger schräg nach oben zur Mitte.' },
-  { id: 'wo', title: 'Obere Reihe: W & O', adds: 'wo', hint: 'Ringfinger nach oben.' },
-  { id: 'qp', title: 'Kleine Finger: Q, P, Ü, Ä', adds: 'qpüä', hint: 'Kleine Finger strecken – Rest bleibt liegen.' },
-  { id: 'cm', title: 'Untere Reihe: C, M, Komma', adds: 'cm,', hint: 'Finger leicht nach unten einrollen.' },
-  { id: 'vn', title: 'Untere Reihe: V, B, N, Punkt', adds: 'vbn.', hint: 'Zeigefinger nach unten.' },
-  { id: 'xy', title: 'Untere Reihe: X, Y, ß, Bindestrich', adds: 'xyß-', hint: 'Ring- und kleine Finger nach unten.' },
-  { id: 'caps', title: 'Großbuchstaben', adds: 'CAPS', hint: 'Shift immer mit der Gegenhand drücken!' },
-  { id: 'nums', title: 'Zahlenreihe', adds: '1234567890', hint: 'Von der Grundreihe aus hochgreifen, dann zurück.' },
-  { id: 'symbols', title: 'Satzzeichen & Symbole', adds: '!?;:"()/&%$=+#*_', hint: 'Shift mit der Gegenhand.' },
-  { id: 'sentences', title: 'Ganze Sätze', adds: 'SENT', hint: 'Jetzt alles zusammen – Rhythmus vor Tempo.' },
+  { id: 'home-l', title: tr('Grundstellung links', 'Home row: left hand'), adds: 'asdf', hint: tr('Zeigefinger auf F – die Erhebung fühlen.', 'Left index finger on F – feel the bump.') },
+  { id: 'home-r', title: tr('Grundstellung rechts', 'Home row: right hand'), adds: 'jklö', hint: tr('Zeigefinger auf J – auch hier die Erhebung.', 'Right index finger on J – feel the bump here too.') },
+  { id: 'gh', title: tr('Zeigefinger: G & H', 'Index fingers: G & H'), adds: 'gh', hint: tr('Zeigefinger kurz zur Mitte strecken, dann zurück.', 'Stretch the index finger briefly toward the middle, then back.') },
+  { id: 'ei', title: tr('Obere Reihe: E & I', 'Top row: E & I'), adds: 'ei', hint: tr('Mittelfinger nach oben.', 'Middle fingers reach up.') },
+  { id: 'ru', title: tr('Obere Reihe: R & U', 'Top row: R & U'), adds: 'ru', hint: tr('Zeigefinger nach oben.', 'Index fingers reach up.') },
+  { id: 'tz', title: tr('Obere Reihe: T & Z', 'Top row: T & Z'), adds: 'tz', hint: tr('Zeigefinger schräg nach oben zur Mitte.', 'Index fingers reach diagonally up toward the middle.') },
+  { id: 'wo', title: tr('Obere Reihe: W & O', 'Top row: W & O'), adds: 'wo', hint: tr('Ringfinger nach oben.', 'Ring fingers reach up.') },
+  { id: 'qp', title: tr('Kleine Finger: Q, P, Ü, Ä', 'Little fingers: Q, P, Ü, Ä'), adds: 'qpüä', hint: tr('Kleine Finger strecken – Rest bleibt liegen.', 'Stretch the little fingers – the rest stay in place.') },
+  { id: 'cm', title: tr('Untere Reihe: C, M, Komma', 'Bottom row: C, M, comma'), adds: 'cm,', hint: tr('Finger leicht nach unten einrollen.', 'Curl your fingers slightly downward.') },
+  { id: 'vn', title: tr('Untere Reihe: V, B, N, Punkt', 'Bottom row: V, B, N, period'), adds: 'vbn.', hint: tr('Zeigefinger nach unten.', 'Index fingers reach down.') },
+  { id: 'xy', title: tr('Untere Reihe: X, Y, ß, Bindestrich', 'Bottom row: X, Y, ß, hyphen'), adds: 'xyß-', hint: tr('Ring- und kleine Finger nach unten.', 'Ring and little fingers reach down.') },
+  { id: 'caps', title: tr('Großbuchstaben', 'Capital letters'), adds: 'CAPS', hint: tr('Shift immer mit der Gegenhand drücken!', 'Always press Shift with the opposite hand!') },
+  { id: 'nums', title: tr('Zahlenreihe', 'Number row'), adds: '1234567890', hint: tr('Von der Grundreihe aus hochgreifen, dann zurück.', 'Reach up from the home row, then return.') },
+  { id: 'symbols', title: tr('Satzzeichen & Symbole', 'Punctuation & symbols'), adds: '!?;:"()/&%$=+#*_', hint: tr('Shift mit der Gegenhand.', 'Shift with the opposite hand.') },
+  { id: 'sentences', title: tr('Ganze Sätze', 'Full sentences'), adds: 'SENT', hint: tr('Jetzt alles zusammen – Rhythmus vor Tempo.', 'Now everything together – rhythm before speed.') },
 ];
 
 export function allowedChars(lessonIndex) {

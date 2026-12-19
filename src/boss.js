@@ -3,12 +3,14 @@
 //   hp  – Lebenspunkte des Bosses
 //   wpm – Angriffstempo: so schnell musst du ein Wort tippen, um seinen Angriff zu parieren
 //   dmg – Schaden eines Angriffs, der dich trifft
+import { tr } from './i18n.js';
+
 export const BOSSES = [
-  { id: 'golem',  after: 2,  icon: '🪨', name: 'Schlackegolem',     hp: 220, wpm: 12, dmg: 12, desc: 'Langsam und schwer – ein guter erster Gegner.' },
-  { id: 'wurm',   after: 5,  icon: '🐍', name: 'Glutwurm',          hp: 280, wpm: 16, dmg: 14, desc: 'Windet sich durch die obere Reihe.' },
-  { id: 'ritter', after: 8,  icon: '🛡️', name: 'Rostritter',        hp: 340, wpm: 20, dmg: 16, desc: 'Gut gepanzert, schlägt im Takt zu.' },
-  { id: 'drache', after: 11, icon: '🐉', name: 'Aschedrache',       hp: 400, wpm: 25, dmg: 18, desc: 'Speit Großbuchstaben und Zahlen.' },
-  { id: 'meister', after: 14, icon: '👑', name: 'Der Eiserne Meister', hp: 460, wpm: 30, dmg: 20, desc: 'Der letzte Prüfstein der Esse.' },
+  { id: 'golem',  after: 2,  icon: '🪨', name: tr('Schlackegolem', 'Slag Golem'), hp: 220, wpm: 12, dmg: 12, desc: tr('Langsam und schwer – ein guter erster Gegner.', 'Slow and heavy – a good first opponent.') },
+  { id: 'wurm',   after: 5,  icon: '🐍', name: tr('Glutwurm', 'Ember Wyrm'), hp: 280, wpm: 16, dmg: 14, desc: tr('Windet sich durch die obere Reihe.', 'Winds its way through the top row.') },
+  { id: 'ritter', after: 8,  icon: '🛡️', name: tr('Rostritter', 'Rust Knight'), hp: 340, wpm: 20, dmg: 16, desc: tr('Gut gepanzert, schlägt im Takt zu.', 'Heavily armored, strikes in rhythm.') },
+  { id: 'drache', after: 11, icon: '🐉', name: tr('Aschedrache', 'Ash Dragon'), hp: 400, wpm: 25, dmg: 18, desc: tr('Speit Großbuchstaben und Zahlen.', 'Breathes capitals and numbers.') },
+  { id: 'meister', after: 14, icon: '👑', name: tr('Der Eiserne Meister', 'The Iron Master'), hp: 460, wpm: 30, dmg: 20, desc: tr('Der letzte Prüfstein der Esse.', 'The final trial of the forge.') },
 ];
 
 export const PLAYER_HP = 100;
