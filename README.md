@@ -1,5 +1,7 @@
 # Glutfinger
 
+**/ˈɡluːtˌfɪŋɐ/**
+
 *The forge-fired touch-typing trainer*
 
 [![Latest release](https://img.shields.io/github/v/release/elpatron68/glutfinger?label=release)](https://github.com/elpatron68/glutfinger/releases/latest)
