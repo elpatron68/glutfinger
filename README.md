@@ -2,32 +2,29 @@
 
 *The forge-fired touch-typing trainer*
 
+[![Latest release](https://img.shields.io/github/v/release/elpatron68/glutfinger?label=release)](https://github.com/elpatron68/glutfinger/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/elpatron68/glutfinger/total)](https://github.com/elpatron68/glutfinger/releases)
+[![CI](https://github.com/elpatron68/glutfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/elpatron68/glutfinger/actions/workflows/ci.yml)
+[![Release build](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml/badge.svg)](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml)
+[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)](#installation)
+[![Electron](https://img.shields.io/github/package-json/dependency-version/elpatron68/glutfinger/dev/electron)](https://www.electronjs.org/)
+[![Layout](https://img.shields.io/badge/layout-ISO--DE-orange)](#features)
+[![Language](https://img.shields.io/badge/language-EN%20%7C%20DE-blue)](README.de.md)
+[![License: MIT](https://img.shields.io/github/license/elpatron68/glutfinger)](LICENSE)
+
 **English** · [Deutsch](README.de.md)
 
 A gamified touch-typing trainer for German ISO keyboards, running on Linux, Windows and macOS (Electron). Optionally, it lights up the next key on an ANVIL Native 75 MX in the colour of the finger to use. (*Glut* is German for embers.)
 
 > Glutfinger is an independent hobby project and is not affiliated with or endorsed by ANVIL. Until v0.1.1 it was called "ANVIL Trainer".
 
-## Getting started
-
-```bash
-npm install
-npm start
-```
-
-## Building packages
-
-```bash
-npm run dist:linux   # AppImage + .deb
-npm run dist:win     # installer + portable .exe (best built on Windows)
-npm run dist:mac     # .dmg (macOS only)
-```
+![Glutfinger home screen with the on-screen keyboard in finger colours](docs/screenshots/en-home.png)
 
 ## Features
 
 - **15 lessons**, from the home row all the way to full sentences; new keys are unlocked step by step
 - **Finger colours & live hint**: the next key lights up in the colour of the finger that should press it, including the correct Shift side
-- **Stars, XP and ranks** (Apprentice → Legend of the Forge), combos, daily goal, streak and 15 achievements
+- **Stars, XP and ranks** (Apprentice → Legend of the Forge), combos, daily goal, streak and 18 achievements
 - **Scores & high scores**: 10 points per correct keystroke × combo multiplier (up to ×3), −20 per error, and at the end × a speed factor (WPM/25, clamped to 0.5–3). Every lesson, every Code Forge level, weak-spot training and custom texts each keep their own top-10 list (overview under Stats)
 - **Ghost**: your fastest run races along with you as a dashed outline in the text, and the HUD shows your lead in characters (can be turned off in Settings)
 - **Boss fights**: after every block of three lessons a boss awaits (from the Slag Golem to the Iron Master). Every correct character hits it, every typo costs you health points. Finish the highlighted word before its attack bar fills up and you parry and counter-attack. Below half health it becomes enraged and speeds up
@@ -38,16 +35,95 @@ npm run dist:mac     # .dmg (macOS only)
 - **Code Forge**: 5 levels of programming symbols – brackets, operators, strings and AltGr characters (`@ \ | ~ { } [ ]`)
 - **Custom texts**: paste a text or load a `.txt` file; it is typed in sections and your progress is saved
 - **German/English**: the interface is available in German and English. On first launch it follows the system language; you can switch it in Settings. In English, the practice words and sentences also come from an English word list – the keyboard layout stays ISO-DE
+- **Keyboard LEDs** (experimental): on an ANVIL Native 75 MX the next key lights up on the physical keyboard, see [below](#leds-on-the-physical-keyboard)
+
+## Screenshots
+
+| Lesson with ghost | Boss fight |
+|---|---|
+| ![Lesson: typed text, a typo in red and the ghost as a dashed frame](docs/screenshots/en-lesson.png) | ![Boss fight against the Ember Wyrm with health and attack bars](docs/screenshots/en-boss.png) |
+| **Spark Rain** | **Per-key progress** |
+| ![Spark Rain: falling words above the anvil](docs/screenshots/en-game.png) | ![Stats: error rate and time per keystroke for one key, heatmap on the keyboard](docs/screenshots/en-keychart.png) |
+
+## Installation
+
+Ready-made packages for all three systems are attached to every release:
+**[Download the latest release](https://github.com/elpatron68/glutfinger/releases/latest)**.
+Your progress is stored locally on your computer and survives updates.
+
+### Windows (10/11, x64)
+
+- **Installer** `glutfinger-<version>-win-x64-setup.exe`: run it – Glutfinger is installed for the current user without admin rights and gets a Start menu entry. Uninstall via *Settings → Apps*.
+- **Portable** `glutfinger-<version>-win-x64-portable.exe`: no installation, just start it (e.g. from a USB stick).
+
+The files are not code-signed, so SmartScreen warns on first launch: click **More info → Run anyway**.
+
+### macOS (11 or later)
+
+1. Pick the right image: `glutfinger-<version>-mac-arm64.dmg` for Apple Silicon (M1 and later), `glutfinger-<version>-mac-x64.dmg` for Intel Macs.
+2. Open the `.dmg` and drag **Glutfinger** into *Applications*.
+3. The app is not signed. On first launch, right-click it → **Open** → **Open**. On recent macOS versions you may instead have to go to *System Settings → Privacy & Security* and click **Open Anyway**.
+
+### Linux (x64)
+
+**AppImage** – runs on most distributions:
+
+```bash
+chmod +x glutfinger-<version>-linux-x86_64.AppImage
+./glutfinger-<version>-linux-x86_64.AppImage
+```
+
+If it does not start, FUSE 2 is usually missing (`sudo apt install libfuse2`, on Ubuntu 24.04 `libfuse2t64`).
+
+**Debian/Ubuntu package**:
+
+```bash
+sudo apt install ./glutfinger-<version>-linux-amd64.deb
+```
+
+For the keyboard LEDs, your user needs access to the keyboard's HID interface. A udev rule takes care of that (untested so far):
+
+```bash
+echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="7470", ATTRS{idProduct}=="0002", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-glutfinger.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Then unplug the keyboard and plug it back in.
 
 ## LEDs on the physical keyboard
 
 On the ANVIL Native 75 MX, the next key lights up in the colour of the finger responsible for it and briefly flashes red on a mistake.
-When you turn LED output off or close the app, the original lighting is restored.
+When you turn LED output off or close the app, the original lighting is restored. The feature is still marked as experimental.
 
 **Setup:** Settings → "Connect keyboard" → enable "Send LED output to keyboard".
 From then on, the app reconnects automatically on every start and turns the output back on.
 
-**How it works** (`src/led.js`): the app only describes "which key in which colour"; drivers take care of the rest –
+The diagnostic buttons in Settings (check channel, key test, check mapping, chase light, status) are kept for troubleshooting.
+
+---
+
+## Development
+
+### Getting started
+
+Requires Node.js (LTS) and npm.
+
+```bash
+npm install
+npm start
+```
+
+### Building packages
+
+```bash
+npm run dist:linux   # AppImage + .deb
+npm run dist:win     # installer + portable .exe (best built on Windows)
+npm run dist:mac     # .dmg (macOS only)
+```
+
+### How the LED output works
+
+In `src/led.js`, the app only describes "which key in which colour"; drivers take care of the rest –
 `VirtualDriver` for the on-screen keyboard, `HidDriver` for the physical keyboard.
 The protocol was reverse-engineered from a capture of ANVIL Forge (`tools/forge-mitschnitt.js`):
 
@@ -57,9 +133,7 @@ The protocol was reverse-engineered from a capture of ANVIL Forge (`tools/forge-
 - `07 00 01 01` enables per-key colours. `09 00` / `09 03` writes to persistent memory – the app never does that
 - The LED indices (85 LEDs) are defined in `LED_ORDER`. You can verify them with "Chase light (all keys)"
 
-The diagnostic buttons in Settings (check channel, key test, check mapping, chase light, status) are kept for troubleshooting.
-
-## CI/CD
+### CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): on every push and pull request to `main`, dependencies are installed and all scripts are checked for syntax errors.
 - **Release** (`.github/workflows/release.yml`): pushing a `v*` tag builds the app for Windows (installer + portable), Linux (AppImage + deb) and macOS (dmg, Intel + Apple Silicon)
@@ -70,7 +144,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The builds are not code-signed: Windows shows a SmartScreen warning on first launch, and on macOS you need to right-click → Open.
+The builds are not code-signed (see [Installation](#installation)).
 
 ### Changelog
 
