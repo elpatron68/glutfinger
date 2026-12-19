@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/elpatron68/asdf-trainer.git"
+    "url": "https://github.com/elpatron68/glutfinger.git"
   },
   "scripts": {
     "start": "electron .",
