@@ -1,7 +1,7 @@
 {
   "name": "anvil-trainer",
   "productName": "ANVIL Trainer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Gamifizierter 10-Finger-Trainer für die ANVIL Tastatur (ISO-DE)",
   "main": "main.js",
   "author": "Markus",
