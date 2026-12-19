@@ -1,7 +1,7 @@
 {
   "name": "glutfinger",
   "productName": "Glutfinger",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Glutfinger – der 10-Finger-Trainer aus der Schmiede (ISO-DE, mit LED-Ausgabe für die ANVIL Native 75 MX)",
   "main": "main.js",
   "author": "Markus",
