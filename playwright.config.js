@@ -11,4 +11,7 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   outputDir: 'test-results',
+  // Electron lädt sein Programm erst beim ersten Aufruf herunter. Das passiert hier einmal vorab,
+  // sonst laden beide Worker gleichzeitig und einer startet die halb geschriebene Datei (ETXTBSY).
+  globalSetup: require.resolve('./tests/ui/global-setup.js'),
 });
