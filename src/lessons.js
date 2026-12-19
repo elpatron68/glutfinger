@@ -1,5 +1,6 @@
 // Lektionen & Textgenerator
-import { tr, lang } from './i18n.js';
+import { tr, textLang } from './i18n.js';
+import { CHAR_MAP, KEY_BY_CODE, keyCap, adaptText } from './layout.js';
 
 const WORDS_DE = `
 der die das und ist ein eine nicht sich mit auf für als auch von dem den des bei aus nach wie war hat
@@ -76,25 +77,48 @@ const SENTENCES_EN = [
   'A single spark is enough to light the fire.',
 ];
 
-const WORDS = lang === 'en' ? WORDS_EN : WORDS_DE;
-const SENTENCES = lang === 'en' ? SENTENCES_EN : SENTENCES_DE;
+// Übungssprache und Layout: Wörter und Sätze werden an das Layout angepasst
+// (z. B. ä → ae auf US-Tastaturen), Unmögliches fliegt raus.
+const adaptList = (list) => [...new Set(list.map(adaptText).filter((w) => w.trim()))];
+const WORDS = adaptList(textLang === 'en' ? WORDS_EN : WORDS_DE);
+const SENTENCES = adaptList(textLang === 'en' ? SENTENCES_EN : SENTENCES_DE);
+
+// Lektionen sind über physische Tasten festgelegt – welche Zeichen sie freischalten,
+// bestimmt das Layout (Grundstellung links: asdf auf QWERTZ, arst auf Colemak, aoeu auf Dvorak).
+const charOf = (code) => KEY_BY_CODE.get(code)?.n ?? '';
+const NAMED = { ',': tr('Komma', 'comma'), '.': tr('Punkt', 'period'), '-': tr('Bindestrich', 'hyphen') };
+const showChar = (c) => NAMED[c] ?? (c !== 'ß' && /\p{L}/u.test(c) ? c.toUpperCase() : c);
+/** "G & H" bzw. "Q, P, Ü, Ä" */
+function charList(codes) {
+  const cs = codes.map(charOf).filter(Boolean).map(showChar);
+  return cs.length === 2 ? cs.join(' & ') : cs.join(', ');
+}
+function keyLesson(id, prefix, codes, hint) {
+  const cs = codes.split(' ');
+  return { id, title: prefix ? `${prefix}: ${charList(cs)}` : null, adds: cs.map(charOf).join(''), hint };
+}
+
+// Satzzeichen-Lektion: nur, was ohne AltGr erreichbar ist
+const SYMBOLS = [...'!?;:"()/&%$=+#*_'].filter((c) => CHAR_MAP.get(c) && !CHAR_MAP.get(c).altgr).join('');
 
 // Jede Lektion schaltet neue Zeichen frei (kumulativ).
 export const LESSONS = [
-  { id: 'home-l', title: tr('Grundstellung links', 'Home row: left hand'), adds: 'asdf', hint: tr('Zeigefinger auf F – die Erhebung fühlen.', 'Left index finger on F – feel the bump.') },
-  { id: 'home-r', title: tr('Grundstellung rechts', 'Home row: right hand'), adds: 'jklö', hint: tr('Zeigefinger auf J – auch hier die Erhebung.', 'Right index finger on J – feel the bump here too.') },
-  { id: 'gh', title: tr('Zeigefinger: G & H', 'Index fingers: G & H'), adds: 'gh', hint: tr('Zeigefinger kurz zur Mitte strecken, dann zurück.', 'Stretch the index finger briefly toward the middle, then back.') },
-  { id: 'ei', title: tr('Obere Reihe: E & I', 'Top row: E & I'), adds: 'ei', hint: tr('Mittelfinger nach oben.', 'Middle fingers reach up.') },
-  { id: 'ru', title: tr('Obere Reihe: R & U', 'Top row: R & U'), adds: 'ru', hint: tr('Zeigefinger nach oben.', 'Index fingers reach up.') },
-  { id: 'tz', title: tr('Obere Reihe: T & Z', 'Top row: T & Z'), adds: 'tz', hint: tr('Zeigefinger schräg nach oben zur Mitte.', 'Index fingers reach diagonally up toward the middle.') },
-  { id: 'wo', title: tr('Obere Reihe: W & O', 'Top row: W & O'), adds: 'wo', hint: tr('Ringfinger nach oben.', 'Ring fingers reach up.') },
-  { id: 'qp', title: tr('Kleine Finger: Q, P, Ü, Ä', 'Little fingers: Q, P, Ü, Ä'), adds: 'qpüä', hint: tr('Kleine Finger strecken – Rest bleibt liegen.', 'Stretch the little fingers – the rest stay in place.') },
-  { id: 'cm', title: tr('Untere Reihe: C, M, Komma', 'Bottom row: C, M, comma'), adds: 'cm,', hint: tr('Finger leicht nach unten einrollen.', 'Curl your fingers slightly downward.') },
-  { id: 'vn', title: tr('Untere Reihe: V, B, N, Punkt', 'Bottom row: V, B, N, period'), adds: 'vbn.', hint: tr('Zeigefinger nach unten.', 'Index fingers reach down.') },
-  { id: 'xy', title: tr('Untere Reihe: X, Y, ß, Bindestrich', 'Bottom row: X, Y, ß, hyphen'), adds: 'xyß-', hint: tr('Ring- und kleine Finger nach unten.', 'Ring and little fingers reach down.') },
+  { ...keyLesson('home-l', null, 'KeyA KeyS KeyD KeyF'), title: tr('Grundstellung links', 'Home row: left hand'),
+    hint: tr(`Zeigefinger auf ${keyCap('KeyF')} – die Erhebung fühlen.`, `Left index finger on ${keyCap('KeyF')} – feel the bump.`) },
+  { ...keyLesson('home-r', null, 'KeyJ KeyK KeyL Semicolon'), title: tr('Grundstellung rechts', 'Home row: right hand'),
+    hint: tr(`Zeigefinger auf ${keyCap('KeyJ')} – auch hier die Erhebung.`, `Right index finger on ${keyCap('KeyJ')} – feel the bump here too.`) },
+  keyLesson('gh', tr('Zeigefinger', 'Index fingers'), 'KeyG KeyH', tr('Zeigefinger kurz zur Mitte strecken, dann zurück.', 'Stretch the index finger briefly toward the middle, then back.')),
+  keyLesson('ei', tr('Obere Reihe', 'Top row'), 'KeyE KeyI', tr('Mittelfinger nach oben.', 'Middle fingers reach up.')),
+  keyLesson('ru', tr('Obere Reihe', 'Top row'), 'KeyR KeyU', tr('Zeigefinger nach oben.', 'Index fingers reach up.')),
+  keyLesson('tz', tr('Obere Reihe', 'Top row'), 'KeyT KeyY', tr('Zeigefinger schräg nach oben zur Mitte.', 'Index fingers reach diagonally up toward the middle.')),
+  keyLesson('wo', tr('Obere Reihe', 'Top row'), 'KeyW KeyO', tr('Ringfinger nach oben.', 'Ring fingers reach up.')),
+  keyLesson('qp', tr('Kleine Finger', 'Little fingers'), 'KeyQ KeyP BracketLeft Quote', tr('Kleine Finger strecken – Rest bleibt liegen.', 'Stretch the little fingers – the rest stay in place.')),
+  keyLesson('cm', tr('Untere Reihe', 'Bottom row'), 'KeyC KeyM Comma', tr('Finger leicht nach unten einrollen.', 'Curl your fingers slightly downward.')),
+  keyLesson('vn', tr('Untere Reihe', 'Bottom row'), 'KeyV KeyB KeyN Period', tr('Zeigefinger nach unten.', 'Index fingers reach down.')),
+  keyLesson('xy', tr('Untere Reihe', 'Bottom row'), 'KeyX KeyZ Minus Slash', tr('Ring- und kleine Finger nach unten.', 'Ring and little fingers reach down.')),
   { id: 'caps', title: tr('Großbuchstaben', 'Capital letters'), adds: 'CAPS', hint: tr('Shift immer mit der Gegenhand drücken!', 'Always press Shift with the opposite hand!') },
   { id: 'nums', title: tr('Zahlenreihe', 'Number row'), adds: '1234567890', hint: tr('Von der Grundreihe aus hochgreifen, dann zurück.', 'Reach up from the home row, then return.') },
-  { id: 'symbols', title: tr('Satzzeichen & Symbole', 'Punctuation & symbols'), adds: '!?;:"()/&%$=+#*_', hint: tr('Shift mit der Gegenhand.', 'Shift with the opposite hand.') },
+  { id: 'symbols', title: tr('Satzzeichen & Symbole', 'Punctuation & symbols'), adds: SYMBOLS, hint: tr('Shift mit der Gegenhand.', 'Shift with the opposite hand.') },
   { id: 'sentences', title: tr('Ganze Sätze', 'Full sentences'), adds: 'SENT', hint: tr('Jetzt alles zusammen – Rhythmus vor Tempo.', 'Now everything together – rhythm before speed.') },
 ];
 
@@ -139,7 +163,8 @@ export function generateText(lessonIndex, length = 140) {
       w = '';
       for (let i = 0; i < n; i++) w += fresh.length && Math.random() < 0.45 ? rnd(fresh) : rnd(letters);
     }
-    if (caps && Math.random() < 0.35) w = w[0].toUpperCase() + w.slice(1);
+    // Großschreiben nur, wenn das Layout den Großbuchstaben hat (auf CH gibt Shift+ö ein é)
+    if (caps && Math.random() < 0.35 && CHAR_MAP.has(w[0].toUpperCase())) w = w[0].toUpperCase() + w.slice(1);
     // Neue Nicht-Buchstaben (Zahlen/Symbole) gezielt häufig üben, alte gelegentlich
     const freshExtras = [...lesson.adds].filter((c) => !/\p{L}/u.test(c));
     const pickFrom = freshExtras.length && Math.random() < 0.5 ? freshExtras : extras.length && Math.random() < 0.2 ? extras : null;

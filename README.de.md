@@ -8,13 +8,13 @@
 [![Release-Build](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml/badge.svg)](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml)
 [![Plattformen](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)](#installation)
 [![Electron](https://img.shields.io/github/package-json/dependency-version/elpatron68/glutfinger/dev/electron)](https://www.electronjs.org/)
-[![Layout](https://img.shields.io/badge/layout-ISO--DE-orange)](#features)
+[![Layout](https://img.shields.io/badge/layouts-DE%20%7C%20CH%20%7C%20US%20%7C%20UK%20%7C%20Colemak%20%7C%20Dvorak-orange)](#features)
 [![Sprache](https://img.shields.io/badge/language-DE%20%7C%20EN-blue)](README.md)
 [![Lizenz: MIT](https://img.shields.io/github/license/elpatron68/glutfinger)](LICENSE)
 
 [English](README.md) · **Deutsch**
 
-Gamifizierter 10-Finger-Trainer für deutsche ISO-Tastaturen, läuft auf Linux, Windows und macOS (Electron). Auf Wunsch leuchtet auf einer ANVIL Native 75 MX die nächste Taste in der Farbe des zuständigen Fingers.
+Gamifizierter 10-Finger-Trainer für Deutsch, Schweizerdeutsch, US, UK, Colemak und Dvorak (ISO- und ANSI-Tastaturen), läuft auf Linux, Windows und macOS (Electron). Auf Wunsch leuchtet auf einer ANVIL Native 75 MX die nächste Taste in der Farbe des zuständigen Fingers.
 
 > Glutfinger ist ein unabhängiges Hobbyprojekt und steht in keiner Verbindung zu ANVIL. Bis v0.1.1 hieß es „ANVIL Trainer“.
 
@@ -34,7 +34,7 @@ Gamifizierter 10-Finger-Trainer für deutsche ISO-Tastaturen, läuft auf Linux, 
 - **Fortschritt pro Taste**: Fehlerquote und Zeit pro Anschlag im Tagesverlauf (Taste in der Statistik anklicken)
 - **Code-Schmiede**: 5 Stufen Programmier-Sonderzeichen – Klammern, Operatoren, Strings, AltGr-Zeichen (`@ \ | ~ { } [ ]`)
 - **Eigene Texte**: Text einfügen oder `.txt` laden; wird in Abschnitten getippt, Fortschritt wird gemerkt
-- **Deutsch/Englisch**: Die Oberfläche gibt es auf Deutsch und Englisch. Beim ersten Start richtet sie sich nach der Systemsprache, umschalten lässt sie sich in den Einstellungen. Auf Englisch kommen auch die Übungswörter und -sätze aus einer englischen Liste; das Tastaturlayout bleibt ISO-DE
+- **Tastaturlayouts**: Deutsch (QWERTZ), Schweiz, US, UK, Colemak und Dvorak, jeweils mit ISO- oder ANSI-Bauform. Beim ersten Start erkennt die App das Layout des Systems, in den Einstellungen lässt es sich ändern. Lektionen, Grundreihe und Fingerhinweise richten sich nach dem gewählten Layout. Der Fortschritt ist für alle Layouts gemeinsam`n- **Deutsch/Englisch**: Die Oberfläche gibt es auf Deutsch und Englisch. Beim ersten Start richtet sie sich nach der Systemsprache, umschalten lässt sie sich in den Einstellungen. Die Übungssprache (Wörter und Sätze) ist davon getrennt wählbar
 - **Tastatur-LEDs** (experimentell): Auf einer ANVIL Native 75 MX leuchtet die nächste Taste auch auf der echten Tastatur, siehe [unten](#leds-der-echten-tastatur)
 
 ## Screenshots

@@ -1,5 +1,5 @@
 // Zusatzmodi: Code-Schmiede (Sonderzeichen) und eigene Texte
-import { CHAR_MAP } from './layout.js';
+import { CHAR_MAP, keyCombo, adaptText } from './layout.js';
 import { tr } from './i18n.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -9,13 +9,27 @@ const STR = ['ok', 'anvil', 'forge', 'hello', 'test', 'main', 'src', 'id'];
 const n = () => Math.floor(Math.random() * 100);
 
 // Stufen: jede führt neue Sonderzeichen ein, ältere bleiben drin.
-export const CODE_LEVELS = [
-  { id: 'brackets', title: tr('Klammern', 'Brackets'), chars: '( ) [ ] { }', hint: tr('{ [ ] } liegen auf AltGr + 7 8 9 0', '{ [ ] } are on AltGr + 7 8 9 0') },
-  { id: 'ops', title: tr('Operatoren', 'Operators'), chars: '= + - * / < > !', hint: tr('< > liegen links neben Y – kleiner Finger', '< > sit left of Y – little finger') },
-  { id: 'punct', title: tr('Trenner & Strings', 'Separators & strings'), chars: '; : , . " \' ` _', hint: tr('Semikolon = Shift + Komma', 'Semicolon = Shift + comma') },
-  { id: 'altgr', title: tr('AltGr-Zeichen', 'AltGr characters'), chars: '@ \\ | ~ €', hint: '@ = AltGr+Q, \\ = AltGr+ß, | = AltGr+<, ~ = AltGr++' },
+// Gezeigt werden nur Zeichen, die das Layout hat; der Hinweis nennt, wie man sie erreicht.
+const RAW_LEVELS = [
+  { id: 'brackets', title: tr('Klammern', 'Brackets'), chars: '( ) [ ] { }' },
+  { id: 'ops', title: tr('Operatoren', 'Operators'), chars: '= + - * / < > !' },
+  { id: 'punct', title: tr('Trenner & Strings', 'Separators & strings'), chars: '; : , . " \' ` _' },
+  { id: 'altgr', title: tr('Seltene Zeichen', 'Rare characters'), altTitle: tr('AltGr-Zeichen', 'AltGr characters'), chars: '@ \\ | ~ €' },
   { id: 'misc', title: tr('Alles gemischt', 'Everything mixed'), chars: '# $ % & ^ ? ° §', hint: tr('Echte Code-Zeilen aus vielen Sprachen', 'Real lines of code from many languages') },
 ];
+
+export const CODE_LEVELS = RAW_LEVELS.map(({ altTitle, ...L }) => {
+  const chars = L.chars.split(' ').filter((c) => CHAR_MAP.has(c));
+  // Hinweis nur für Zeichen mit Shift oder AltGr – die anderen stehen auf der Taste
+  const special = chars.filter((c) => CHAR_MAP.get(c).shift || CHAR_MAP.get(c).altgr);
+  const viaAltGr = chars.filter((c) => CHAR_MAP.get(c).altgr);
+  return {
+    ...L,
+    title: altTitle && viaAltGr.length > chars.length / 2 ? altTitle : L.title,
+    chars: chars.join(' '),
+    hint: L.hint ?? special.map((c) => `${c} = ${keyCombo(c)}`).join(' · '),
+  };
+});
 
 const SNIPPETS = [
   // Stufe 0: Klammern
@@ -53,7 +67,7 @@ const SNIPPETS = [
     () => `"C:\\${pick(STR)}\\${pick(NAMES)}.txt"`,
     () => `mail: ${pick(STR)}@${pick(STR)}.${tr('de', 'com')}`,
     () => `if (a || !b) { return ~${pick(NAMES)}; }`,
-    () => `${tr('preis', 'price')} = ${n()} €;`,
+    () => `${tr('preis', 'price')} = ${n()} ${CHAR_MAP.has('€') ? '€' : '$'};`,
   ],
   // Stufe 4: gemischt
   [
@@ -88,17 +102,12 @@ const REPLACE = {
   '–': '-', '—': '-', '…': '...', '\u00a0': ' ', 'ẞ': 'SS', '×': '*', '·': '.',
 };
 
-// Nur Zeichen behalten, die auf ISO-DE tippbar sind; Whitespace zu einzelnen Leerzeichen.
+// Typografische Zeichen umwandeln, dann an das Layout anpassen (ä → ae, wenn es kein ä gibt;
+// Unmögliches entfernen). Whitespace wird zu einzelnen Leerzeichen.
 export function sanitize(text) {
   let out = '';
-  for (const ch of text.normalize('NFC')) {
-    const c = REPLACE[ch] ?? ch;
-    for (const x of c) {
-      if (/\s/.test(x)) out += ' ';
-      else if (CHAR_MAP.has(x)) out += x;
-    }
-  }
-  return out.replace(/ {2,}/g, ' ').trim();
+  for (const ch of text.normalize('NFC')) out += REPLACE[ch] ?? ch;
+  return adaptText(out.replace(/\s+/g, ' ')).replace(/ {2,}/g, ' ').trim();
 }
 
 // Nächstes Stück (am Wortende geschnitten) ab Position pos.

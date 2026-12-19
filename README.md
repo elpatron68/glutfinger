@@ -8,13 +8,13 @@
 [![Release build](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml/badge.svg)](https://github.com/elpatron68/glutfinger/actions/workflows/release.yml)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)](#installation)
 [![Electron](https://img.shields.io/github/package-json/dependency-version/elpatron68/glutfinger/dev/electron)](https://www.electronjs.org/)
-[![Layout](https://img.shields.io/badge/layout-ISO--DE-orange)](#features)
+[![Layout](https://img.shields.io/badge/layouts-DE%20%7C%20CH%20%7C%20US%20%7C%20UK%20%7C%20Colemak%20%7C%20Dvorak-orange)](#features)
 [![Language](https://img.shields.io/badge/language-EN%20%7C%20DE-blue)](README.de.md)
 [![License: MIT](https://img.shields.io/github/license/elpatron68/glutfinger)](LICENSE)
 
 **English** · [Deutsch](README.de.md)
 
-A gamified touch-typing trainer for German ISO keyboards, running on Linux, Windows and macOS (Electron). Optionally, it lights up the next key on an ANVIL Native 75 MX in the colour of the finger to use. (*Glut* is German for embers.)
+A gamified touch-typing trainer for German, Swiss German, US, UK, Colemak and Dvorak layouts (ISO and ANSI keyboards), running on Linux, Windows and macOS (Electron). Optionally, it lights up the next key on an ANVIL Native 75 MX in the colour of the finger to use. (*Glut* is German for embers.)
 
 > Glutfinger is an independent hobby project and is not affiliated with or endorsed by ANVIL. Until v0.1.1 it was called "ANVIL Trainer".
 
@@ -34,7 +34,7 @@ A gamified touch-typing trainer for German ISO keyboards, running on Linux, Wind
 - **Per-key progress**: error rate and time per keystroke over the days (click a key in Stats)
 - **Code Forge**: 5 levels of programming symbols – brackets, operators, strings and AltGr characters (`@ \ | ~ { } [ ]`)
 - **Custom texts**: paste a text or load a `.txt` file; it is typed in sections and your progress is saved
-- **German/English**: the interface is available in German and English. On first launch it follows the system language; you can switch it in Settings. In English, the practice words and sentences also come from an English word list – the keyboard layout stays ISO-DE
+- **Keyboard layouts**: German (QWERTZ), Swiss, US, UK, Colemak and Dvorak, each with an ISO or ANSI form factor. On first launch the app detects the system layout; you can change it in Settings. Lessons, home row and finger hints follow the selected layout. Progress is shared across all layouts`n- **German/English**: the interface is available in German and English. On first launch it follows the system language; you can switch it in Settings. The practice language (words and sentences) can be chosen separately
 - **Keyboard LEDs** (experimental): on an ANVIL Native 75 MX the next key lights up on the physical keyboard, see [below](#leds-on-the-physical-keyboard)
 
 ## Screenshots

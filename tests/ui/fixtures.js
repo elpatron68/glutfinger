@@ -13,8 +13,10 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const LANG_KEY = 'anvil-trainer-lang';
+const LAYOUT_KEY = 'glutfinger-layout';
 
-async function launch(userData, lang) {
+// first = erster Start mit frischem Profil: dann Sprache und Layout für die Tests festlegen.
+async function launch(userData, lang, first) {
   const electronApp = await electron.launch({
     // --no-sandbox: Die Linux-Runner von GitHub erlauben Chromiums Sandbox nicht.
     // --mute-audio: Die Tests sollen nicht piepen.
@@ -24,13 +26,17 @@ async function launch(userData, lang) {
   });
   const page = await electronApp.firstWindow();
   await page.locator('#view h1').first().waitFor();
-  if (lang) {
-    const current = await page.evaluate(() => document.documentElement.lang);
-    if (current !== lang) {
-      await page.evaluate(([k, l]) => localStorage.setItem(k, l), [LANG_KEY, lang]);
-      await page.reload();
-      await page.locator('#view h1').first().waitFor();
-    }
+  // Beim ersten Start übernimmt die App das Layout des Systems und lädt dabei eventuell neu.
+  // Das abwarten – danach stellen die Tests fest auf das deutsche Layout (ISO), unabhängig vom Rechner.
+  await page.waitForFunction((k) => localStorage.getItem(k), LAYOUT_KEY, { timeout: 3000 }).catch(() => {});
+  await page.waitForLoadState();
+  await page.locator('#view h1').first().waitFor();
+  const want = [...(first ? [[LAYOUT_KEY, 'de']] : []), ...(lang ? [[LANG_KEY, lang]] : [])];
+  const differs = await page.evaluate((w) => w.some(([k, v]) => localStorage.getItem(k) !== v), want);
+  if (differs) {
+    await page.evaluate((w) => { for (const [k, v] of w) localStorage.setItem(k, v); }, want);
+    await page.reload();
+    await page.locator('#view h1').first().waitFor();
   }
   return { electronApp, page };
 }
@@ -41,7 +47,7 @@ const test = base.extend({
 
   glut: async ({ lang }, use, testInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'glutfinger-ui-'));
-    let cur = await launch(userData, lang);
+    let cur = await launch(userData, lang, true);
     const ctl = {
       get page() { return cur.page; },
       get app() { return cur.electronApp; },

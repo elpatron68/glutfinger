@@ -1,5 +1,6 @@
 // Fortschritt, XP, Ränge, Achievements – persistent in localStorage
 import { tr } from './i18n.js';
+import { CHAR_MAP } from './layout.js';
 
 const KEY = 'anvil-trainer-v1';
 
@@ -100,9 +101,10 @@ export const store = {
     return Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
   },
 
+  // Nur Zeichen, die das aktuelle Layout hat – der Fortschritt gilt für alle Layouts gemeinsam
   weakChars(n = 6) {
     return Object.entries(this.data.keyStats)
-      .filter(([c, s]) => c.trim() && s.hits + s.misses >= 8)
+      .filter(([c, s]) => c.trim() && CHAR_MAP.has(c) && s.hits + s.misses >= 8)
       .map(([c, s]) => ({ c, err: s.misses / (s.hits + s.misses), avg: s.totalMs / Math.max(1, s.hits) }))
       .filter((x) => x.err > 0.03 || x.avg > 450)
       .sort((a, b) => b.err * 3 + b.avg / 1000 - (a.err * 3 + a.avg / 1000))

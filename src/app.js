@@ -1,10 +1,10 @@
-import { ROWS, FINGERS, CHAR_MAP, KEY_BY_CODE } from './layout.js';
+import { ROWS, FINGERS, CHAR_MAP, KEY_BY_CODE, LAYOUTS, LAYOUT, layoutId, layoutChosen, setLayout, GEOMETRIES, geometryPref, setGeometry, detectLayout, keyCap } from './layout.js';
 import { LESSONS, generateText, generateWeakText, gameWords } from './lessons.js';
 import { store, ACHIEVEMENTS } from './store.js';
 import { LedController, VirtualDriver, HidDriver } from './led.js';
 import { CODE_LEVELS, generateCodeText, sanitize, chunkAt } from './extras.js';
 import { BOSSES, PLAYER_HP, MISS_DMG, PARRY_BONUS, RAGE_AT, hitDamage, attackTime, wordAt } from './boss.js';
-import { lang, LANGS, setLang, tr, fmt, dec, fmtDate } from './i18n.js';
+import { lang, LANGS, setLang, textLangPref, setTextLang, tr, fmt, dec, fmtDate } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
@@ -21,7 +21,15 @@ $('.brand').title = APP_TITLE;
 const NAV_LABELS = { home: tr('Schmiede', 'Forge'), lessons: tr('Lektionen', 'Lessons'), game: tr('Funkenregen', 'Spark Rain'), stats: tr('Statistik', 'Stats'), settings: tr('Einstellungen', 'Settings') };
 document.querySelectorAll('nav button[data-view]').forEach((b) => { if (NAV_LABELS[b.dataset.view]) b.textContent = NAV_LABELS[b.dataset.view]; });
 
+/** <option>-Liste aus { wert: beschriftung } */
+const options = (entries, selected) => Object.entries(entries)
+  .map(([k, n]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${n}</option>`).join('');
+
 // ---------- Tastatur ----------
+// Grundreihe, wie sie auf den Tasten steht (A S D F – J K L Ö auf QWERTZ)
+const HOME_L = ['KeyA', 'KeyS', 'KeyD', 'KeyF'].map(keyCap).join(' ');
+const HOME_R = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon'].map(keyCap).join(' ');
+
 function renderKeyboard() {
   kbEl.innerHTML = ROWS.map((row) => `<div class="krow">${row.map((k) => {
     const cls = ['key', k.bump && 'bump', k.iso && 'iso', k.isoTail && 'isoTail'].filter(Boolean).join(' ');
@@ -120,9 +128,27 @@ function flashPressed(code) {
   setTimeout(() => el.classList.remove('pressed'), 90);
 }
 
+// Passt das Layout des Systems nicht zur Einstellung, kommen andere Zeichen an als erwartet.
+// Nach einigen Abweichungen gibt es einen Hinweis (einmal pro Start).
+const layoutCheck = { ok: 0, off: 0, warned: false };
+function checkLayout(e) {
+  if (layoutCheck.warned || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
+  const k = KEY_BY_CODE.get(e.code);
+  if (!k?.n || !/\p{L}/u.test(e.key)) return;
+  if (e.key.toLowerCase() === k.n.toLowerCase() || e.key === k.s) layoutCheck.ok++;
+  else layoutCheck.off++;
+  if (layoutCheck.off >= 5 && layoutCheck.off > layoutCheck.ok) {
+    layoutCheck.warned = true;
+    toast(tr('Layout passt nicht', 'Layout mismatch'), tr(
+      `Deine Tastatur liefert andere Zeichen als das Layout „${LAYOUT.name}“. Stell unter Einstellungen das passende Layout ein.`,
+      `Your keyboard sends different characters than the “${LAYOUT.name}” layout. Pick the matching layout in Settings.`));
+  }
+}
+
 let activeHandler = null;
 window.addEventListener('keydown', (e) => {
   flashPressed(e.code);
+  checkLayout(e);
   if (!activeHandler) return;
   const altGr = e.getModifierState && e.getModifierState('AltGraph');
   if ((e.ctrlKey && !altGr && !e.altKey) || e.metaKey) return;
@@ -819,7 +845,7 @@ const views = {
         <button class="btn ghost" id="weak">${tr('Schwachstellen trainieren', 'Train weak spots')}</button>
         <button class="btn ghost" id="game">${tr('Funkenregen spielen', 'Play Spark Rain')}</button>
       </div>
-      <p class="muted" style="margin-top:18px">${tr('Leg die Finger auf die Grundreihe: <b>A S D F</b> – <b>J K L Ö</b>. Die Farben zeigen, welcher Finger welche Taste drückt.', 'Place your fingers on the home row: <b>A S D F</b> – <b>J K L Ö</b>. The colors show which finger presses which key.')}</p>`;
+      <p class="muted" style="margin-top:18px">${tr(`Leg die Finger auf die Grundreihe: <b>${HOME_L}</b> – <b>${HOME_R}</b>. Die Farben zeigen, welcher Finger welche Taste drückt.`, `Place your fingers on the home row: <b>${HOME_L}</b> – <b>${HOME_R}</b>. The colors show which finger presses which key.`)}</p>`;
     $('#cont').onclick = () => startLesson(nextIdx);
     $('#weak').onclick = startWeakTraining;
     $('#game').onclick = () => go('game');
@@ -932,9 +958,21 @@ const views = {
     kbWrap.classList.add('hidden');
     const s = store.data.settings;
     view.innerHTML = `<h1>${tr('Einstellungen', 'Settings')}</h1><h2>App & Hardware</h2>
-      <div class="card row" style="margin-bottom:14px;gap:12px">
+      <div class="card row" style="margin-bottom:14px;gap:12px;flex-wrap:wrap">
         <label for="sLang"><b>Sprache / Language</b></label>
-        <select id="sLang" class="input">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <select id="sLang" class="input">${options(LANGS, lang)}</select>
+        <label for="sTextLang" style="margin-left:12px"><b>${tr('Übungstexte', 'Practice texts')}</b></label>
+        <select id="sTextLang" class="input">${options({ auto: tr('wie Oberfläche', 'same as interface'), ...LANGS }, textLangPref)}</select>
+      </div>
+      <div class="card row" style="margin-bottom:14px;gap:12px;flex-wrap:wrap">
+        <label for="sLayout"><b>${tr('Tastaturlayout', 'Keyboard layout')}</b></label>
+        <select id="sLayout" class="input">${options(Object.fromEntries(Object.entries(LAYOUTS).map(([k, L]) => [k, L.name])), layoutId)}</select>
+        <label for="sGeo" style="margin-left:12px"><b>${tr('Bauform', 'Form factor')}</b></label>
+        <select id="sGeo" class="input">${options({ auto: tr(`automatisch (${GEOMETRIES[LAYOUT.geometry].name})`, `automatic (${GEOMETRIES[LAYOUT.geometry].name})`), iso: 'ISO', ansi: 'ANSI' }, geometryPref)}</select>
+        <button class="btn ghost" id="sDetect">${tr('Vom System übernehmen', 'Detect from system')}</button>
+        <p class="muted" style="flex-basis:100%;margin:0">${tr(
+          'Das Layout muss zu dem passen, was im Betriebssystem eingestellt ist. ISO hat eine kleine Taste neben der linken Shift-Taste und ein hohes Enter, ANSI nicht. Der Fortschritt gilt für alle Layouts gemeinsam.',
+          'The layout must match what is set in your operating system. ISO has a small key next to the left Shift and a tall Enter, ANSI does not. Progress is shared across all layouts.')}</p>
       </div>
       <div class="grid g3">
         <div class="card">
@@ -970,6 +1008,15 @@ const views = {
         </div>
       </div>`;
     $('#sLang').onchange = (e) => setLang(e.target.value);
+    $('#sTextLang').onchange = (e) => setTextLang(e.target.value);
+    $('#sLayout').onchange = (e) => setLayout(e.target.value);
+    $('#sGeo').onchange = (e) => setGeometry(e.target.value);
+    $('#sDetect').onclick = async () => {
+      const id = await detectLayout();
+      if (!id) toast(tr('Nicht erkannt', 'Not detected'), tr('Das Layout des Systems ließ sich nicht bestimmen – bitte von Hand wählen.', 'Could not determine the system layout – please pick it by hand.'));
+      else if (id === layoutId) toast(tr('Passt schon', 'Already set'), LAYOUTS[id].name);
+      else setLayout(id);
+    };
     const bind = (id, key) => { $(id).onchange = (e) => { s[key] = e.target.checked; store.save(); applyFingerColors(); }; };
     bind('#sLed', 'led'); bind('#sFc', 'fingerColors'); bind('#sSnd', 'sound'); bind('#sGhost', 'ghost');
     $('#sGoal').onchange = (e) => { s.dailyGoal = Math.max(1, +e.target.value || 10); store.save(); };
@@ -1147,3 +1194,8 @@ document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { b.bl
 renderKeyboard();
 renderRank();
 go('home');
+
+// Beim ersten Start das Layout des Systems übernehmen (lädt neu, wenn es vom Vorschlag abweicht).
+if (!layoutChosen) {
+  detectLayout().then((id) => { if (id) setLayout(id, id !== layoutId); });
+}

@@ -1,5 +1,5 @@
 // Einstellungen und Sprache
-const { test, expect, nav } = require('./fixtures');
+const { test, expect, nav, seedLessons } = require('./fixtures');
 
 test('Sprache umschalten: Oberfläche auf Englisch, bleibt nach Neustart', async ({ glut }) => {
   let page = glut.page;
@@ -17,6 +17,50 @@ test('Sprache umschalten: Oberfläche auf Englisch, bleibt nach Neustart', async
   await nav(page, 'settings');
   await expect(page.locator('#view h1')).toHaveText('Settings');
   await expect(page.locator('#sLang')).toHaveValue('en');
+});
+
+test('Layout umschalten: Colemak (ANSI) mit eigener Grundreihe, Fortschritt bleibt', async ({ glut }) => {
+  let page = glut.page;
+  const kb = page.locator('#keyboard');
+  // DE (ISO): Taste links neben Y vorhanden, Grundreihe A S D F – J K L Ö
+  await expect(kb.locator('.key[data-code="IntlBackslash"]')).toHaveCount(1);
+  await expect(page.locator('#view')).toContainText('J K L Ö');
+
+  await nav(page, 'settings');
+  await Promise.all([page.waitForEvent('load'), page.locator('#sLayout').selectOption('colemak')]);
+  // ANSI: keine Taste neben der linken Shift-Taste, kein hohes Enter
+  await expect(kb.locator('.key[data-code="IntlBackslash"]')).toHaveCount(0);
+  await expect(kb.locator('.key.iso')).toHaveCount(0);
+  await expect(kb.locator('.key[data-code="KeyS"]')).toContainText('R');
+  await expect(page.locator('#view')).toContainText('A R S T');
+
+  // Erste Lektion übt jetzt a r s t
+  await nav(page, 'lessons');
+  await page.locator('.lesson[data-i="0"]').click();
+  const text = await page.locator('#typing').innerText();
+  expect(text.replace(/\s/g, '')).toMatch(/^[arst]+$/);
+
+  page = await glut.restart();
+  await nav(page, 'settings');
+  await expect(page.locator('#sLayout')).toHaveValue('colemak');
+  await expect(page.locator('#sGeo')).toHaveValue('auto');
+});
+
+test('Übungssprache getrennt von der Oberfläche', async ({ glut }) => {
+  const { page } = glut;
+  await nav(page, 'settings');
+  await Promise.all([page.waitForEvent('load'), page.locator('#sTextLang').selectOption('en')]);
+  await expect(page.locator('#view h1')).toHaveText('Willkommen in der Schmiede');
+  await nav(page, 'settings');
+  await expect(page.locator('#sTextLang')).toHaveValue('en');
+  // Satzlektion freischalten: Die Sätze sind englisch, die Oberfläche bleibt deutsch
+  await seedLessons(page, 14);
+  await nav(page, 'lessons');
+  await page.locator('.lesson[data-i="14"]').click();
+  await expect(page.locator('#view h1').first()).toContainText('Ganze Sätze');
+  const text = await page.locator('#typing').innerText();
+  expect(text).toMatch(/\b(the|and|with|on|my|I)\b/);
+  expect(text).not.toMatch(/[äöüß]/);
 });
 
 test.describe('englische Oberfläche', () => {

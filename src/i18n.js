@@ -26,6 +26,19 @@ export function setLang(l) {
   location.reload();
 }
 
+// Übungssprache (Wörter und Sätze) – unabhängig von der Sprache der Oberfläche.
+// 'auto' folgt der Oberfläche.
+const TEXT_KEY = 'glutfinger-textlang';
+const savedText = (() => { try { return localStorage.getItem(TEXT_KEY); } catch { return null; } })();
+export const textLangPref = savedText in LANGS ? savedText : 'auto';
+export const textLang = textLangPref === 'auto' ? lang : textLangPref;
+
+export function setTextLang(l) {
+  if (l === textLangPref) return;
+  if (l in LANGS) localStorage.setItem(TEXT_KEY, l); else localStorage.removeItem(TEXT_KEY);
+  location.reload();
+}
+
 /** Ganzzahl mit Tausendertrennzeichen der aktuellen Sprache */
 export const fmt = (n) => n.toLocaleString(locale);
 /** Dezimalzahl mit fester Nachkommastellenzahl (1,5 bzw. 1.5) */
