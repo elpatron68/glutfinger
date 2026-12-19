@@ -9,13 +9,29 @@ const fs = require('fs');
 const TEST_USER_DATA = process.env.GLUTFINGER_USER_DATA;
 if (TEST_USER_DATA) app.setPath('userData', TEST_USER_DATA);
 
+// --- Nur eine Instanz ------------------------------------------------------------
+// Startet man die App ein zweites Mal, beendet sich die neue Instanz sofort und die
+// laufende kommt in den Vordergrund. Die Sperre hängt am Datenordner, deshalb muss
+// sie nach setPath() stehen – so bekommt jeder UI-Test (eigener Datenordner) seine
+// eigene Sperre und die Tests können weiter parallel laufen.
+const IS_PRIMARY = app.requestSingleInstanceLock();
+if (!IS_PRIMARY) app.quit();
+
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
+
 // --- Datenübernahme nach der Umbenennung -------------------------------------
 // Bis v0.1.1 hieß die App "ANVIL Trainer". Electron legt die Daten (localStorage,
 // HID-Freigaben) in einem Ordner mit dem App-Namen ab. Beim ersten Start unter dem
 // neuen Namen kopieren wir den alten Ordner, damit der Fortschritt erhalten bleibt.
 // Die localStorage-Schlüssel ('anvil-trainer-v1' usw.) bleiben deshalb unverändert.
 (function migrateUserData() {
-  if (TEST_USER_DATA) return;
+  if (TEST_USER_DATA || !IS_PRIMARY) return;
   try {
     const target = app.getPath('userData');
     const legacy = path.join(app.getPath('appData'), 'ANVIL Trainer');
@@ -128,6 +144,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (!IS_PRIMARY) return;
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
