@@ -12,6 +12,11 @@ const kbEl = $('#keyboard');
 const kbWrap = $('#kbwrap');
 const fingerHint = $('#fingerHint');
 
+// App-Name mit Untertitel (Fenstertitel und Tooltip am Logo)
+const APP_TITLE = 'Glutfinger – ' + tr('Der 10-Finger-Trainer aus der Schmiede', 'The forge-fired touch-typing trainer');
+document.title = APP_TITLE;
+$('.brand').title = APP_TITLE;
+
 // Navigation (index.html enthält den deutschen Text nur als Fallback)
 const NAV_LABELS = { home: tr('Schmiede', 'Forge'), lessons: tr('Lektionen', 'Lessons'), game: tr('Funkenregen', 'Spark Rain'), stats: tr('Statistik', 'Stats'), settings: tr('Einstellungen', 'Settings') };
 document.querySelectorAll('nav button[data-view]').forEach((b) => { if (NAV_LABELS[b.dataset.view]) b.textContent = NAV_LABELS[b.dataset.view]; });

@@ -1,8 +1,12 @@
-# ANVIL Trainer
+# Glutfinger
+
+*The forge-fired touch-typing trainer*
 
 **English** · [Deutsch](README.de.md)
 
-A gamified touch-typing trainer for the ANVIL keyboard (ISO-DE layout), running on Linux, Windows and macOS (Electron).
+A gamified touch-typing trainer for German ISO keyboards, running on Linux, Windows and macOS (Electron). Optionally, it lights up the next key on an ANVIL Native 75 MX in the colour of the finger to use. (*Glut* is German for embers.)
+
+> Glutfinger is an independent hobby project and is not affiliated with or endorsed by ANVIL. Until v0.1.1 it was called "ANVIL Trainer".
 
 ## Getting started
 

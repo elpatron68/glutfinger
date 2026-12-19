@@ -1,6 +1,29 @@
-// ANVIL Trainer – Electron main process
+// Glutfinger – Electron main process
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+// --- Datenübernahme nach der Umbenennung -------------------------------------
+// Bis v0.1.1 hieß die App "ANVIL Trainer". Electron legt die Daten (localStorage,
+// HID-Freigaben) in einem Ordner mit dem App-Namen ab. Beim ersten Start unter dem
+// neuen Namen kopieren wir den alten Ordner, damit der Fortschritt erhalten bleibt.
+// Die localStorage-Schlüssel ('anvil-trainer-v1' usw.) bleiben deshalb unverändert.
+(function migrateUserData() {
+  try {
+    const target = app.getPath('userData');
+    const legacy = path.join(app.getPath('appData'), 'ANVIL Trainer');
+    if (legacy === target || !fs.existsSync(legacy)) return;
+    if (fs.existsSync(path.join(target, 'Local Storage'))) return; // schon übernommen bzw. neu benutzt
+    const skip = /^(Cache|Code Cache|GPUCache|DawnGraphiteCache|DawnWebGPUCache|GPUPersistentCache|GrShaderCache|ShaderCache)$/;
+    fs.cpSync(legacy, target, {
+      recursive: true,
+      force: false,
+      filter: (src) => !skip.test(path.basename(src)) || path.dirname(src) !== legacy,
+    });
+  } catch (err) {
+    console.error('Datenübernahme aus "ANVIL Trainer" fehlgeschlagen:', err);
+  }
+})();
 
 // --- Sprache (DE/EN) ---------------------------------------------------------
 // Die App-Sprache wählt der Renderer (localStorage 'anvil-trainer-lang', siehe src/i18n.js).
@@ -32,7 +55,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 680,
     backgroundColor: '#0a0a0b',
-    title: 'ANVIL Trainer',
+    title: 'Glutfinger',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

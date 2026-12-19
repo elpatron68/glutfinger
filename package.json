@@ -1,8 +1,8 @@
 {
-  "name": "anvil-trainer",
-  "productName": "ANVIL Trainer",
+  "name": "glutfinger",
+  "productName": "Glutfinger",
   "version": "0.1.1",
-  "description": "Gamifizierter 10-Finger-Trainer für die ANVIL Tastatur (ISO-DE)",
+  "description": "Glutfinger – der 10-Finger-Trainer aus der Schmiede (ISO-DE, mit LED-Ausgabe für die ANVIL Native 75 MX)",
   "main": "main.js",
   "author": "Markus",
   "license": "MIT",
@@ -18,8 +18,8 @@
     "dist:mac": "electron-builder --mac"
   },
   "build": {
-    "appId": "gg.anvil.trainer",
-    "productName": "ANVIL Trainer",
+    "appId": "io.github.elpatron68.glutfinger",
+    "productName": "Glutfinger",
     "files": [
       "main.js",
       "preload.js",

@@ -1,8 +1,12 @@
-# ANVIL Trainer
+# Glutfinger
+
+*Der 10-Finger-Trainer aus der Schmiede*
 
 [English](README.md) · **Deutsch**
 
-Gamifizierter 10-Finger-Trainer für die ANVIL Tastatur (ISO-DE), läuft auf Linux, Windows und macOS (Electron).
+Gamifizierter 10-Finger-Trainer für deutsche ISO-Tastaturen, läuft auf Linux, Windows und macOS (Electron). Auf Wunsch leuchtet auf einer ANVIL Native 75 MX die nächste Taste in der Farbe des zuständigen Fingers.
+
+> Glutfinger ist ein unabhängiges Hobbyprojekt und steht in keiner Verbindung zu ANVIL. Bis v0.1.1 hieß es „ANVIL Trainer“.
 
 ## Starten
 
