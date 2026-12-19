@@ -16,10 +16,6 @@ const fingerHint = $('#fingerHint');
 const NAV_LABELS = { home: tr('Schmiede', 'Forge'), lessons: tr('Lektionen', 'Lessons'), game: tr('Funkenregen', 'Spark Rain'), stats: tr('Statistik', 'Stats'), settings: tr('Einstellungen', 'Settings') };
 document.querySelectorAll('nav button[data-view]').forEach((b) => { if (NAV_LABELS[b.dataset.view]) b.textContent = NAV_LABELS[b.dataset.view]; });
 
-// Fingernamen (layout.js ist deutsch)
-const FINGER_EN = { lp: 'Left pinky', lr: 'Left ring finger', lm: 'Left middle finger', li: 'Left index finger', ri: 'Right index finger', rm: 'Right middle finger', rr: 'Right ring finger', rp: 'Right pinky', th: 'Thumb' };
-const fingerName = (f) => tr(FINGERS[f].name, FINGER_EN[f] || FINGERS[f].name);
-
 // ---------- Tastatur ----------
 function renderKeyboard() {
   kbEl.innerHTML = ROWS.map((row) => `<div class="krow">${row.map((k) => {
@@ -62,7 +58,7 @@ function showTarget(ch) {
     if (t.altgr) m.push(['AltRight', FINGERS.th.color]);
   }
   leds.set(m);
-  let hint = fingerName(t.f);
+  let hint = FINGERS[t.f].name;
   if (t.shift) hint += t.shift === 'ShiftLeft' ? tr(' + linke Shift-Taste', ' + left Shift') : tr(' + rechte Shift-Taste', ' + right Shift');
   if (t.altgr) hint += ' + AltGr';
   fingerHint.textContent = hint;

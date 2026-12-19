@@ -3,16 +3,18 @@
 // n = normal, s = mit Shift, a = mit AltGr, w = Breite in Einheiten (u)
 // f = Finger: lp lr lm li | ri rm rr rp | th (Daumen)
 
+import { tr } from './i18n.js';
+
 export const FINGERS = {
-  lp: { name: 'Linker kleiner Finger', color: '#c4458a' },
-  lr: { name: 'Linker Ringfinger', color: '#7a5af5' },
-  lm: { name: 'Linker Mittelfinger', color: '#3b82f6' },
-  li: { name: 'Linker Zeigefinger', color: '#22b07d' },
-  ri: { name: 'Rechter Zeigefinger', color: '#a3c614' },
-  rm: { name: 'Rechter Mittelfinger', color: '#f0b429' },
-  rr: { name: 'Rechter Ringfinger', color: '#f07b29' },
-  rp: { name: 'Rechter kleiner Finger', color: '#e5484d' },
-  th: { name: 'Daumen', color: '#8a8f98' },
+  lp: { name: tr('Linker kleiner Finger', 'Left pinky'), color: '#c4458a' },
+  lr: { name: tr('Linker Ringfinger', 'Left ring finger'), color: '#7a5af5' },
+  lm: { name: tr('Linker Mittelfinger', 'Left middle finger'), color: '#3b82f6' },
+  li: { name: tr('Linker Zeigefinger', 'Left index finger'), color: '#22b07d' },
+  ri: { name: tr('Rechter Zeigefinger', 'Right index finger'), color: '#a3c614' },
+  rm: { name: tr('Rechter Mittelfinger', 'Right middle finger'), color: '#f0b429' },
+  rr: { name: tr('Rechter Ringfinger', 'Right ring finger'), color: '#f07b29' },
+  rp: { name: tr('Rechter kleiner Finger', 'Right pinky'), color: '#e5484d' },
+  th: { name: tr('Daumen', 'Thumb'), color: '#8a8f98' },
 };
 
 export const ROWS = [
