@@ -3,6 +3,13 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.3] – 2026-12-19
+
+- UI-Tests mit Playwright (Electron) und CI-Job ([d52ac4e](https://github.com/elpatron68/glutfinger/commit/d52ac4e))
+- README: Badges, Screenshots und Installationsanleitung, Entwicklerteil nach unten ([f7dbad0](https://github.com/elpatron68/glutfinger/commit/f7dbad0))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.2...v0.1.3)
+
 ## [v0.1.2] – 2026-12-19
 
 - Links auf das umbenannte Repository elpatron68/glutfinger umstellen ([a470984](https://github.com/elpatron68/glutfinger/commit/a470984))
