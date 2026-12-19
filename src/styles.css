@@ -75,6 +75,35 @@ main.fill { display: flex; flex-direction: column; }
 .ghostHud.behind b { color: var(--bad); }
 .typing span.ghost { outline: 2px dashed rgba(154, 164, 255, .75); outline-offset: 1px; }
 .card.score .big { font-size: 44px; font-weight: 700; color: var(--accent2); line-height: 1.1; }
+/* Bosskampf */
+.lesson.boss { grid-column: 1 / -1; border-color: rgba(255, 90, 31, .35); background: linear-gradient(90deg, rgba(255, 90, 31, .08), var(--panel) 60%); }
+.lesson.boss .num { width: 42px; height: 42px; font-size: 24px; }
+.lesson.boss.beaten { border-color: rgba(62, 207, 142, .4); }
+.bossArena { position: relative; display: grid; grid-template-columns: 3fr 2fr; gap: 28px; align-items: center; overflow: hidden; margin: 12px 0 4px; }
+.bossArena .bside { display: flex; gap: 14px; align-items: center; }
+.bossArena .bicon { font-size: 52px; line-height: 1; transition: transform .1s; }
+.bossArena.rage { border-color: var(--bad); box-shadow: 0 0 24px rgba(255, 77, 79, .25) inset; }
+.bossArena .rageTag { display: none; color: var(--bad); }
+.bossArena.rage .rageTag { display: inline; }
+.bossArena.rage #bIcon { filter: drop-shadow(0 0 10px var(--bad)); }
+.hpbar { height: 12px; background: var(--panel2); border-radius: 6px; overflow: hidden; margin-top: 6px; border: 1px solid var(--line); }
+.hpbar i { display: block; height: 100%; width: 100%; transition: width .15s; }
+.hpbar.boss i { background: linear-gradient(90deg, #b3261e, var(--bad)); }
+.hpbar.me i { background: linear-gradient(90deg, #1f9e6a, var(--ok)); }
+.hpbar.atk { height: 6px; }
+.hpbar.atk i { width: 0; transition: none; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+.bossArena.hurt { animation: hurt .35s; }
+@keyframes hurt { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); background: rgba(255, 77, 79, .18); } 60% { transform: translateX(5px); } }
+#bIcon.hit { animation: bhit .18s; }
+@keyframes bhit { 50% { transform: scale(.9) rotate(-4deg); filter: brightness(1.8); } }
+#pHp.hit .hpbar { animation: hurt .25s; }
+.bfloat { position: absolute; top: 40%; font-weight: 800; font-size: 18px; pointer-events: none; animation: bfloat .9s ease-out forwards; }
+.bfloat.me { color: var(--bad); left: auto !important; right: 12%; }
+.bfloat.parry { color: var(--accent2); }
+@keyframes bfloat { to { transform: translateY(-40px); opacity: 0; } }
+.typing span.target { text-decoration: underline 2px var(--accent2); text-underline-offset: 6px; }
+.bossWin { border-color: var(--ok); }
+
 table.hs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 table.hs th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 4px 8px; }
 table.hs td { padding: 5px 8px; border-top: 1px solid var(--line); }

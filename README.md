@@ -24,6 +24,7 @@ npm run dist:mac     # .dmg (nur unter macOS)
 - **Sterne, XP, Ränge** (Lehrling → Legende der Esse), Combos, Tagesziel, Streak, 15 Achievements
 - **Punkte & Highscores**: 10 Punkte pro Treffer × Combo-Faktor (bis ×3), −20 pro Fehler, am Ende × Tempofaktor (WPM/25, 0,5–3). Jede Lektion, jede Code-Stufe, das Schwachstellen-Training und eigene Texte haben eine eigene Top-10-Liste (Übersicht in der Statistik)
 - **Geist-Gegner**: Deine schnellste Runde läuft als gestrichelter Rahmen im Text mit, im HUD steht der Vorsprung in Zeichen (abschaltbar in den Einstellungen)
+- **Bosskämpfe**: Nach jedem Block von drei Lektionen wartet ein Boss (Schlackegolem bis Eiserner Meister). Jedes richtige Zeichen trifft ihn, jeder Tippfehler kostet dich Lebenspunkte. Ist das markierte Wort fertig, bevor sein Angriffsbalken voll ist, parierst du und konterst. Unter halber Lebensenergie wird er wütend und schneller
 - **Funkenregen**: Arcade-Modus, bei dem fallende Wörter abgetippt werden
 - **Schwachstellen-Training**: Übungstexte, die sich nach deinen Fehler- und Zeitdaten pro Taste richten
 - **Statistik**: WPM-Verlauf und Fehler-Heatmap auf der Tastatur

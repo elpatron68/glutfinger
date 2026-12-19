@@ -27,6 +27,9 @@ export const ACHIEVEMENTS = [
   { id: 'ghost', icon: '👻', title: 'Über den eigenen Schatten', desc: 'Den eigenen Geist geschlagen' },
   { id: 'score5k', icon: '🏅', title: 'Gut geschmiedet', desc: '5.000 Punkte in einer Runde' },
   { id: 'score10k', icon: '🏆', title: 'Meisterstück', desc: '10.000 Punkte in einer Runde' },
+  { id: 'boss1', icon: '⚔️', title: 'Bossbezwinger', desc: 'Den ersten Boss besiegt' },
+  { id: 'flawless', icon: '🛡️', title: 'Ohne Kratzer', desc: 'Einen Boss ohne Lebensverlust besiegt' },
+  { id: 'bossAll', icon: '👑', title: 'Herr der Esse', desc: 'Alle fünf Bosse besiegt' },
 ];
 
 // Einträge pro Bestenliste
@@ -49,6 +52,7 @@ function defaults() {
     customTexts: [], // { id, title, text, pos }
     code: {}, // levelIdx -> { bestWpm, bestAcc }
     scores: {}, // Modus -> [{ score, wpm, acc, combo, date }] absteigend, max. HIGHSCORE_MAX
+    bosses: {}, // Boss-ID -> { wins, tries, bestMs, bestHp }
     ghosts: {}, // Modus -> { score, len, t: [ms je getipptem Zeichen] } – Zeitverlauf der besten Runde
   };
 }

@@ -3,6 +3,7 @@ import { LESSONS, generateText, generateWeakText, gameWords } from './lessons.js
 import { store, ACHIEVEMENTS } from './store.js';
 import { LedController, VirtualDriver, HidDriver } from './led.js';
 import { CODE_LEVELS, generateCodeText, sanitize, chunkAt } from './extras.js';
+import { BOSSES, PLAYER_HP, MISS_DMG, PARRY_BONUS, RAGE_AT, hitDamage, attackTime, wordAt } from './boss.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
@@ -288,6 +289,274 @@ function typingScreen(title, subtitle, text, onDone, back, mode) {
   $('#back').onclick = () => { activeHandler = null; showTarget(null); back(); };
 }
 
+// ---------- Bosskampf ----------
+// Jedes richtige Zeichen trifft den Boss, jeder Tippfehler trifft dich.
+// Pro Wort lädt der Boss einen Angriff auf: Ist das Wort (samt Leerzeichen) vorher fertig, ist er pariert
+// und du konterst mit Zusatzschaden – sonst trifft er. Unter halber Lebensenergie wird er wütend und schneller.
+const bossUnlocked = (b) => (store.data.lessons[LESSONS[b.after].id]?.stars || 0) >= 1;
+const ALL_KEYS = ROWS.flat().map((k) => k.code);
+
+// Bosstext: Mischung aus den drei Lektionen des Blocks, Schwerpunkt auf der letzten
+function bossText(b, len) {
+  let t = '';
+  while (t.length < len) {
+    const idx = Math.random() < 0.6 ? b.after : Math.max(0, b.after - 1 - Math.floor(Math.random() * 2));
+    t += (t ? ' ' : '') + generateText(idx, 70);
+  }
+  return t;
+}
+
+class BossFight {
+  constructor(boss, onDone) {
+    this.boss = boss;
+    this.onDone = onDone;
+    this.text = bossText(boss, Math.round(boss.hp * 0.9));
+    this.i = 0;
+    this.bossHp = boss.hp;
+    this.hp = PLAYER_HP;
+    this.errors = 0;
+    this.errAt = new Set();
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.parries = 0;
+    this.hitsTaken = 0;
+    this.start = null;
+    this.last = null;
+    this.word = null;      // [start, end) des Worts, gegen das der Angriff läuft
+    this.atkStart = 0;
+    this.atkEnd = 0;
+    this.done = false;
+    this._loop();
+  }
+  get raging() { return this.bossHp <= this.boss.hp * RAGE_AT; }
+  get elapsed() { return this.start ? (performance.now() - this.start) / 1000 : 0; }
+  get wpm() { const m = this.elapsed / 60; return m > 0 ? Math.round(this.i / 5 / m) : 0; }
+  get acc() { return this.i + this.errors === 0 ? 100 : Math.round((this.i / (this.i + this.errors)) * 100); }
+
+  _arm(now) {
+    this.word = wordAt(this.text, this.i);
+    this.atkStart = now;
+    this.atkEnd = now + attackTime(this.boss, this.word[1] - this.i, this.raging);
+  }
+
+  _loop() {
+    const tick = () => {
+      if (this.done || bossFight !== this || !$('#bossArena')) return;
+      const now = performance.now();
+      if (this.start && now >= this.atkEnd) this._bossHits(now);
+      const bar = $('#bAtk');
+      if (bar) bar.style.width = this.start ? `${Math.min(100, ((now - this.atkStart) / (this.atkEnd - this.atkStart)) * 100)}%` : '0%';
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  _fx(el, cls) {
+    const e = $(el);
+    if (!e) return;
+    e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls);
+  }
+
+  _float(text, cls) {
+    const box = $('#bossArena');
+    if (!box) return;
+    const el = document.createElement('div');
+    el.className = 'bfloat ' + cls;
+    el.textContent = text;
+    el.style.left = `${30 + Math.random() * 40}%`;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  _bossHits(now) {
+    this.hp = Math.max(0, this.hp - this.boss.dmg);
+    this.hitsTaken++;
+    this.combo = 0;
+    this._fx('#bossArena', 'hurt');
+    this._float(`−${this.boss.dmg}`, 'me');
+    leds.flash(ALL_KEYS, '#ff2020', 260);
+    setTimeout(() => !this.done && showTarget(this.text[this.i]), 280);
+    beep(90, 0.25, 0.07);
+    if (this.hp <= 0) return this.finish(false);
+    this._arm(now); // nächster Angriff auf dasselbe Wort
+    this.render();
+  }
+
+  key(e) {
+    if (this.done) return;
+    const ch = charFromEvent(e);
+    if (ch == null) return;
+    const now = performance.now();
+    if (!this.start) { this.start = now; this.last = now; this._arm(now); }
+    const expected = this.text[this.i];
+    if (ch === expected) {
+      store.recordKey(expected, true, now - this.last);
+      this.last = now;
+      this.i++;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      const wasRaging = this.raging;
+      let dmg = hitDamage(this.combo);
+      // Wort vor dem Angriff fertig → pariert, Konter
+      if (this.i >= this.word[1]) {
+        this.parries++;
+        dmg += PARRY_BONUS;
+        this._float(`Pariert! −${dmg}`, 'parry');
+        beep(1040, 0.06, 0.04);
+      } else beep(420 + Math.min(4, this.combo / 20) * 120, 0.03, 0.02);
+      this.bossHp = Math.max(0, this.bossHp - dmg);
+      this._fx('#bIcon', 'hit');
+      if (this.bossHp <= 0) { this.render(); return this.finish(true); }
+      if (!wasRaging && this.raging) { toast(`${this.boss.icon} ${this.boss.name}`, 'wird wütend und greift schneller an!'); beep(200, 0.3, 0.06); }
+      if (this.i >= this.word[1]) this._arm(now);
+      // Text nachschieben, falls der Boss noch steht
+      if (this.text.length - this.i < 60) this.text += ' ' + bossText(this.boss, 120);
+    } else {
+      store.recordKey(expected, false);
+      this.errors++;
+      this.errAt.add(this.i);
+      this.combo = 0;
+      this.hp = Math.max(0, this.hp - MISS_DMG);
+      this._fx('#pHp', 'hit');
+      leds.flash([e.code], '#ff2020', 220);
+      beep(140, 0.12, 0.05);
+      if (this.hp <= 0) { this.render(); return this.finish(false); }
+    }
+    this.render();
+  }
+
+  render() {
+    const b = this.boss;
+    $('#bHp').style.width = `${(this.bossHp / b.hp) * 100}%`;
+    $('#bHpT').textContent = `${this.bossHp} / ${b.hp}`;
+    $('#pHpBar').style.width = `${(this.hp / PLAYER_HP) * 100}%`;
+    $('#pHpT').textContent = `${this.hp} / ${PLAYER_HP}`;
+    $('#bossArena').classList.toggle('rage', this.raging);
+    $('#hWpm').textContent = this.wpm;
+    $('#hAcc').textContent = this.acc + ' %';
+    $('#hCombo').textContent = '×' + this.combo;
+    $('#hDmg').textContent = hitDamage(this.combo);
+    // Nur einen Ausschnitt um die Schreibposition zeigen – der Bosstext wächst bei Bedarf
+    const from = Math.max(0, this.text.lastIndexOf(' ', this.i - 40) + 1);
+    const to = Math.min(this.text.length, from + 150);
+    const [ws, we] = this.word || wordAt(this.text, this.i);
+    let html = '';
+    for (let j = from; j < to; j++) {
+      const c = this.text[j];
+      let cls = j < this.i ? (this.errAt.has(j) ? 'done err' : 'done') : j === this.i ? 'cur' : '';
+      if (j >= ws && j < we) cls += ' target';
+      html += `<span class="${cls}">${c === ' ' ? '&nbsp;' : htmlChar(c)}</span>`;
+    }
+    $('#typing').innerHTML = html;
+    showTarget(this.text[this.i]);
+  }
+
+  finish(won) {
+    this.done = true;
+    activeHandler = null;
+    showTarget(null);
+    const ms = this.elapsed * 1000;
+    store.touchStreak(ms);
+    this.onDone({ won, wpm: this.wpm, acc: this.acc, maxCombo: this.maxCombo, errors: this.errors, ms,
+      hp: this.hp, bossHp: this.bossHp, parries: this.parries, hitsTaken: this.hitsTaken, xp: 0 });
+  }
+}
+
+// Bosskarte über die ganze Breite, nach der letzten Lektion seines Blocks
+function bossCard(lessonIdx) {
+  const bi = BOSSES.findIndex((b) => b.after === lessonIdx);
+  if (bi < 0) return '';
+  const b = BOSSES[bi];
+  const open = bossUnlocked(b);
+  const rec = store.data.bosses?.[b.id];
+  const info = rec?.wins
+    ? `🏆 Besiegt (${rec.wins}×) · Bestzeit ${(rec.bestMs / 1000).toFixed(1).replace('.', ',')} s · bestes Restleben ${rec.bestHp}`
+    : rec?.tries ? `${rec.tries} Versuch${rec.tries > 1 ? 'e' : ''} – noch nicht besiegt`
+    : open ? 'Bereit zum Kampf' : `🔒 Schließ Lektion ${b.after + 1} ab`;
+  return `<div class="card lesson boss ${open ? '' : 'locked'} ${rec?.wins ? 'beaten' : ''}" data-boss="${bi}">
+    <div class="num">${b.icon}</div>
+    <div class="t">Boss: ${b.name}<div class="muted" style="font-size:12px">${b.desc} · ${b.hp} LP · Angriffstempo ${b.wpm} WPM</div>
+      <div class="muted" style="font-size:12px">${info}</div></div>
+    <span class="caps" style="font-size:11px;color:var(--accent)">${open ? 'Kämpfen ⚔' : ''}</span></div>`;
+}
+
+let bossFight = null; // laufender Kampf – wird beim Verlassen beendet, damit seine Angriffsschleife stoppt
+function startBoss(bi) {
+  const b = BOSSES[bi];
+  if (bossFight) bossFight.done = true;
+  kbWrap.classList.remove('hidden');
+  const back = () => { if (bossFight) bossFight.done = true; activeHandler = null; showTarget(null); go('lessons'); };
+  view.innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div><h1>Bosskampf: ${b.name}</h1><h2>${b.desc}</h2></div>
+      <button class="btn ghost" id="back">Fliehen</button>
+    </div>
+    <div class="card bossArena" id="bossArena">
+      <div class="bside">
+        <div class="bicon" id="bIcon">${b.icon}</div>
+        <div style="flex:1">
+          <div class="row" style="justify-content:space-between"><b>${b.name}</b><span class="muted" id="bHpT"></span></div>
+          <div class="hpbar boss"><i id="bHp"></i></div>
+          <div class="caps muted" style="font-size:10px;margin-top:8px">Angriff lädt <span class="rageTag">· wütend</span></div>
+          <div class="hpbar atk"><i id="bAtk"></i></div>
+        </div>
+      </div>
+      <div class="bside" id="pHp">
+        <div class="bicon">🔨</div>
+        <div style="flex:1">
+          <div class="row" style="justify-content:space-between"><b>Du</b><span class="muted" id="pHpT"></span></div>
+          <div class="hpbar me"><i id="pHpBar"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="hud">
+      <div>WPM<b id="hWpm">0</b></div><div>Genauigkeit<b id="hAcc">100 %</b></div>
+      <div class="combo">Combo<b id="hCombo">×0</b></div><div>Schaden/Zeichen<b id="hDmg">1</b></div>
+    </div>
+    <div class="typing" id="typing"></div>
+    <p class="muted" style="font-size:12px">Tipp das markierte Wort samt Leerzeichen, bevor der Angriffsbalken voll ist – dann parierst du und
+    konterst mit +${PARRY_BONUS} Schaden. Sonst trifft dich der Boss (−${b.dmg}). Jeder Tippfehler kostet ${MISS_DMG} Lebenspunkte.
+    Der Kampf beginnt mit dem ersten Anschlag. Esc flieht.</p>`;
+  const f = bossFight = new BossFight(b, (r) => bossResult(bi, r));
+  f.render();
+  activeHandler = (e) => { if (e.key === 'Escape') return back(); f.key(e); };
+  $('#back').onclick = back;
+}
+
+function bossResult(bi, r) {
+  const b = BOSSES[bi];
+  const prev = store.data.bosses?.[b.id];
+  const first = r.won && !prev?.wins;
+  r.xp = r.won ? (first ? 100 + 50 * bi : 30 + 10 * bi) + r.parries * 2 : Math.round((1 - r.bossHp / b.hp) * 30);
+  store.data.xp += r.xp;
+  const rec = (store.data.bosses ||= {})[b.id] ||= { wins: 0, tries: 0, bestMs: 0, bestHp: 0 };
+  rec.tries++;
+  if (r.won) {
+    rec.wins++;
+    if (!rec.bestMs || r.ms < rec.bestMs) rec.bestMs = Math.round(r.ms);
+    rec.bestHp = Math.max(rec.bestHp, r.hp);
+    unlock('boss1');
+    if (r.hp === PLAYER_HP) unlock('flawless');
+    if (BOSSES.every((x) => store.data.bosses[x.id]?.wins)) unlock('bossAll');
+  }
+  store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'boss:' + b.id });
+  store.data.history = store.data.history.slice(-300);
+  if (r.won) checkGlobalAchievements(r);
+  store.save();
+  renderRank();
+  if (r.won) { beep(660, 0.12, 0.05); setTimeout(() => beep(990, 0.12, 0.05), 130); setTimeout(() => beep(1320, 0.25, 0.05), 260); }
+  const next = b.after + 1 < LESSONS.length ? () => startLesson(b.after + 1) : null;
+  const extra = r.won
+    ? `<div class="card bossWin"><div style="font-size:40px">${b.icon} 💥</div>
+        <h3>${b.name} ist besiegt!</h3>
+        <p class="muted">Restleben ${r.hp} / ${PLAYER_HP} · ${r.parries} Angriffe pariert · ${r.hitsTaken}× getroffen · ${(r.ms / 1000).toFixed(1).replace('.', ',')} s
+        ${first ? '<br><b style="color:var(--accent2)">Erster Sieg – Bonus-XP!</b>' : ''}</p></div>`
+    : `<div class="card"><h3>Niederlage</h3>
+        <p class="muted">${b.name} hatte noch ${r.bossHp} von ${b.hp} Lebenspunkten. ${r.hitsTaken}× getroffen, ${r.errors} Tippfehler.
+        ${r.hitsTaken > r.errors ? 'Tipp: Ein bisschen schneller werden – der Boss ist dir davongelaufen.' : 'Tipp: Lieber etwas langsamer und genauer tippen – die Fehler haben dich die meisten Lebenspunkte gekostet.'}</p></div>`;
+  resultScreen(r.won ? 'Sieg!' : 'Besiegt …', r, extra, () => startBoss(bi), r.won ? next : null);
+}
+
 // ---------- Bewertung ----------
 function targetWpm(idx) { return Math.round(10 + idx * 1.8); }
 function starsFor(idx, wpm, acc) {
@@ -550,7 +819,7 @@ const views = {
         return `<div class="card lesson ${open ? '' : 'locked'}" data-i="${i}">
           <div class="num">${i + 1}</div>
           <div class="t">${l.title}<div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : open ? 'Neu' : '🔒 Gesperrt'}</div></div>
-          ${starHtml(st?.stars || 0)}</div>`;
+          ${starHtml(st?.stars || 0)}</div>${bossCard(i)}`;
       }).join('')}</div>
       <h2 style="margin-top:28px">Code-Schmiede</h2>
       <p class="muted">Sonderzeichen fürs Programmieren – Klammern, Operatoren und AltGr-Zeichen wie { } [ ] \\ | ~ @</p>
@@ -577,6 +846,9 @@ const views = {
       </div>`;
     view.querySelectorAll('.lesson[data-i]').forEach((el) => {
       el.onclick = () => { const i = +el.dataset.i; if (lessonUnlocked(i)) startLesson(i); };
+    });
+    view.querySelectorAll('.lesson[data-boss]').forEach((el) => {
+      el.onclick = () => { const b = +el.dataset.boss; if (bossUnlocked(BOSSES[b])) startBoss(b); };
     });
     view.querySelectorAll('.lesson[data-code]').forEach((el) => { el.onclick = () => startCode(+el.dataset.code); });
     view.querySelectorAll('.lesson[data-custom]').forEach((el) => { el.onclick = () => startCustom(el.dataset.custom); });
