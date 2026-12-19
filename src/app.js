@@ -1,0 +1,715 @@
+import { ROWS, FINGERS, CHAR_MAP, KEY_BY_CODE } from './layout.js';
+import { LESSONS, generateText, generateWeakText, gameWords } from './lessons.js';
+import { store, ACHIEVEMENTS } from './store.js';
+import { LedController, VirtualDriver, HidDriver } from './led.js';
+import { CODE_LEVELS, generateCodeText, sanitize, chunkAt } from './extras.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const view = $('#view');
+const kbEl = $('#keyboard');
+const kbWrap = $('#kbwrap');
+const fingerHint = $('#fingerHint');
+
+// ---------- Tastatur ----------
+function renderKeyboard() {
+  kbEl.innerHTML = ROWS.map((row) => `<div class="krow">${row.map((k) => {
+    const cls = ['key', k.bump && 'bump', k.iso && 'iso', k.isoTail && 'isoTail'].filter(Boolean).join(' ');
+    const main = k.label ?? (k.n !== 'ß' && /\p{L}/u.test(k.n) ? k.n.toUpperCase() : k.n);
+    const sub = k.s && !/\p{L}/u.test(k.n) ? `<span class="s">${k.s}</span>` : '';
+    const alt = k.a ? `<span class="a">${k.a}</span>` : '';
+    return `<div class="${cls}" data-code="${k.code}" style="--w:${k.w || 1};--fc:${FINGERS[k.f].color}">${main}${sub}${alt}</div>`;
+  }).join('')}</div>`).join('');
+  applyFingerColors();
+}
+function applyFingerColors() {
+  kbEl.querySelectorAll('.key').forEach((el) => el.classList.toggle('finger', store.data.settings.fingerColors));
+}
+const keyEl = (code) => kbEl.querySelector(`[data-code="${code}"]`);
+
+// ---------- LEDs ----------
+const leds = new LedController();
+leds.addDriver(new VirtualDriver(kbEl));
+const hid = new HidDriver();
+leds.addDriver(hid);
+window.addEventListener('beforeunload', () => { hid.restoreNow(); });
+// Bereits freigegebene Tastatur automatisch verbinden und die Ausgabe wie zuletzt einschalten.
+hid.autoConnect()
+  .then((info) => { if (info && hid.autoOn) return hid.setEnabled(true); })
+  .catch((err) => { hid.lastError = 'Autoverbindung: ' + err.message; });
+navigator.hid?.addEventListener('disconnect', (e) => {
+  if (hid.devices.includes(e.device)) { hid.enabled = false; hid.device = null; hid.devices = []; hid.shown.clear(); }
+});
+
+function showTarget(ch) {
+  if (ch == null) { leds.clear(); fingerHint.textContent = ''; return; }
+  const t = CHAR_MAP.get(ch);
+  if (!t) { leds.clear(); fingerHint.textContent = ''; return; }
+  const color = FINGERS[t.f].color;
+  const m = [];
+  if (store.data.settings.led) {
+    m.push([t.code, color]);
+    if (t.shift) m.push([t.shift, FINGERS[t.shift === 'ShiftLeft' ? 'lp' : 'rp'].color]);
+    if (t.altgr) m.push(['AltRight', FINGERS.th.color]);
+  }
+  leds.set(m);
+  let hint = FINGERS[t.f].name;
+  if (t.shift) hint += ` + ${t.shift === 'ShiftLeft' ? 'linke' : 'rechte'} Shift-Taste`;
+  if (t.altgr) hint += ' + AltGr';
+  fingerHint.textContent = hint;
+}
+
+// ---------- Sound ----------
+let audio;
+function beep(freq, dur = 0.05, vol = 0.04) {
+  if (!store.data.settings.sound) return;
+  audio ||= new AudioContext();
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = freq; o.type = 'triangle';
+  g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+}
+
+// ---------- Toasts ----------
+function toast(title, text) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<b>${title}</b>${text}`;
+  const box = $('#toasts');
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 4200);
+}
+function unlock(id) {
+  const a = store.unlock(id);
+  if (a) { toast('Achievement freigeschaltet', `${a.icon} ${a.title}`); beep(880, 0.15, 0.05); }
+}
+
+function renderRank() {
+  const r = store.rank();
+  $('#rankchip').innerHTML = `Lvl ${r.level} · <b>${r.name}</b> · ${store.data.xp} XP
+    <div class="bar"><i style="width:${(r.pct * 100).toFixed(1)}%"></i></div>`;
+}
+
+const htmlChar = (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] || c;
+
+// ---------- Tastenereignisse ----------
+// Tote Tasten (^ ´ `) liefern e.key === 'Dead' – über Position auflösen.
+function charFromEvent(e) {
+  if (e.key === 'Dead') {
+    const k = KEY_BY_CODE.get(e.code);
+    if (k) return e.shiftKey ? k.s : k.n;
+  }
+  if (e.key === 'Enter') return '\n';
+  return e.key.length === 1 ? e.key : null;
+}
+function flashPressed(code) {
+  const el = keyEl(code);
+  if (!el) return;
+  el.classList.add('pressed');
+  setTimeout(() => el.classList.remove('pressed'), 90);
+}
+
+let activeHandler = null;
+window.addEventListener('keydown', (e) => {
+  flashPressed(e.code);
+  if (!activeHandler) return;
+  const altGr = e.getModifierState && e.getModifierState('AltGraph');
+  if ((e.ctrlKey && !altGr && !e.altKey) || e.metaKey) return;
+  if (e.key === 'Tab' || e.key === ' ' || e.key === "'" || e.key === '/') e.preventDefault();
+  activeHandler(e);
+});
+
+// ---------- Tipp-Session ----------
+class Session {
+  constructor({ text, onDone, mode }) {
+    this.text = text;
+    this.i = 0;
+    this.errors = 0;
+    this.errAt = new Set();
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.xp = 0;
+    this.start = null;
+    this.last = null;
+    this.onDone = onDone;
+    this.mode = mode;
+  }
+  get elapsed() { return this.start ? (performance.now() - this.start) / 1000 : 0; }
+  get wpm() { const m = this.elapsed / 60; return m > 0 ? Math.round(this.i / 5 / m) : 0; }
+  get acc() { return this.i + this.errors === 0 ? 100 : Math.round((this.i / (this.i + this.errors)) * 100); }
+
+  key(e) {
+    const ch = charFromEvent(e);
+    if (ch == null) return;
+    const now = performance.now();
+    if (!this.start) { this.start = now; this.last = now; }
+    const expected = this.text[this.i];
+    if (ch === expected) {
+      store.recordKey(expected, true, now - this.last);
+      this.last = now;
+      this.i++;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.xp += 1 + Math.min(4, Math.floor(this.combo / 25));
+      if (this.combo === 50) unlock('combo50');
+      if (this.combo === 200) unlock('combo200');
+      beep(this.combo % 25 === 0 ? 1200 : 520, 0.03, 0.02);
+    } else {
+      store.recordKey(expected, false);
+      this.errors++;
+      this.errAt.add(this.i);
+      this.combo = 0;
+      leds.flash([e.code], '#ff2020', 220);
+      beep(140, 0.12, 0.05);
+    }
+    this.render();
+    if (this.i >= this.text.length) this.finish();
+  }
+
+  render() {
+    const box = $('#typing');
+    if (!box) return;
+    box.innerHTML = [...this.text].map((c, j) => {
+      const cls = j < this.i ? (this.errAt.has(j) ? 'done err' : 'done') : j === this.i ? 'cur' : '';
+      return `<span class="${cls}">${c === ' ' ? '&nbsp;' : htmlChar(c)}</span>`;
+    }).join('');
+    $('#hWpm').textContent = this.wpm;
+    $('#hAcc').textContent = this.acc + ' %';
+    $('#hCombo').textContent = '×' + this.combo;
+    $('#hCombo').parentElement.classList.toggle('hot', this.combo >= 50);
+    $('#hXp').textContent = '+' + this.xp;
+    showTarget(this.text[this.i]);
+  }
+
+  finish() {
+    activeHandler = null;
+    showTarget(null);
+    const ms = this.elapsed * 1000;
+    store.touchStreak(ms);
+    this.onDone({ wpm: this.wpm, acc: this.acc, xp: this.xp, maxCombo: this.maxCombo, errors: this.errors, ms });
+  }
+}
+
+function typingScreen(title, subtitle, text, onDone, back) {
+  kbWrap.classList.remove('hidden');
+  view.innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div><h1>${title}</h1><h2>${subtitle}</h2></div>
+      <button class="btn ghost" id="back">Zurück</button>
+    </div>
+    <div class="hud">
+      <div>WPM<b id="hWpm">0</b></div><div>Genauigkeit<b id="hAcc">100 %</b></div>
+      <div class="combo">Combo<b id="hCombo">×0</b></div><div>XP<b id="hXp">+0</b></div>
+    </div>
+    <div class="typing" id="typing"></div>
+    <p class="muted" style="font-size:12px">Einfach lostippen – der Timer startet mit dem ersten Anschlag. Esc bricht ab.</p>`;
+  const s = new Session({ text, onDone });
+  s.render();
+  activeHandler = (e) => { if (e.key === 'Escape') { activeHandler = null; showTarget(null); back(); return; } s.key(e); };
+  $('#back').onclick = () => { activeHandler = null; showTarget(null); back(); };
+}
+
+// ---------- Bewertung ----------
+function targetWpm(idx) { return Math.round(10 + idx * 1.8); }
+function starsFor(idx, wpm, acc) {
+  if (acc < 85) return 0;
+  let s = 1;
+  if (acc >= 93 && wpm >= targetWpm(idx) * 0.75) s = 2;
+  if (acc >= 97 && wpm >= targetWpm(idx)) s = 3;
+  return s;
+}
+const starHtml = (n) => `<span class="stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(3 - n)}</span></span>`;
+
+function checkGlobalAchievements(r) {
+  if (r.acc === 100) unlock('perfect');
+  if (r.wpm >= 20) unlock('wpm20');
+  if (r.wpm >= 40) unlock('wpm40');
+  if (r.wpm >= 60) unlock('wpm60');
+  if (store.data.streak.count >= 3) unlock('streak3');
+  if (store.data.streak.count >= 7) unlock('streak7');
+}
+
+function resultScreen(title, r, extraHtml, again, next) {
+  kbWrap.classList.add('hidden');
+  view.innerHTML = `
+    <h1>${title}</h1><h2>Ergebnis</h2>
+    <div class="grid g4">
+      <div class="card stat"><div class="v">${r.wpm}</div><div class="l">Wörter / Min</div></div>
+      <div class="card stat"><div class="v">${r.acc} %</div><div class="l">Genauigkeit</div></div>
+      <div class="card stat"><div class="v">×${r.maxCombo}</div><div class="l">Beste Combo</div></div>
+      <div class="card stat"><div class="v">+${r.xp}</div><div class="l">XP verdient</div></div>
+    </div>
+    <div style="margin:22px 0">${extraHtml || ''}</div>
+    <div class="row">
+      <button class="btn" id="again">Nochmal</button>
+      ${next ? '<button class="btn ghost" id="next">Nächste Lektion →</button>' : ''}
+      <button class="btn ghost" id="home">Zur Schmiede</button>
+    </div>`;
+  $('#again').onclick = again;
+  if (next) $('#next').onclick = next;
+  $('#home').onclick = () => go('home');
+}
+
+function lessonUnlocked(idx) {
+  return idx === 0 || (store.data.lessons[LESSONS[idx - 1].id]?.stars || 0) >= 1;
+}
+
+function startLesson(idx) {
+  const L = LESSONS[idx];
+  typingScreen(`${idx + 1}. ${L.title}`, L.hint, generateText(idx), (r) => {
+    const stars = starsFor(idx, r.wpm, r.acc);
+    const prev = store.data.lessons[L.id] || { stars: 0, bestWpm: 0, bestAcc: 0 };
+    const isNewBest = stars > prev.stars;
+    const bonus = stars * 25 + (isNewBest ? 50 : 0);
+    r.xp += bonus;
+    store.data.lessons[L.id] = { stars: Math.max(prev.stars, stars), bestWpm: Math.max(prev.bestWpm, r.wpm), bestAcc: Math.max(prev.bestAcc, r.acc) };
+    store.data.xp += r.xp;
+    store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: L.id });
+    store.data.history = store.data.history.slice(-300);
+    unlock('first');
+    if ((store.data.lessons['home-r']?.stars || 0) === 3 && (store.data.lessons['home-l']?.stars || 0) === 3) unlock('home');
+    if (LESSONS.every((l) => store.data.lessons[l.id]?.stars === 3)) unlock('allstars');
+    checkGlobalAchievements(r);
+    store.save();
+    renderRank();
+    const extra = `<div class="card"><div class="row" style="font-size:28px">${starHtml(stars)}</div>
+      <p class="muted">Ziel für 3 Sterne: ≥ ${targetWpm(idx)} WPM bei ≥ 97 % Genauigkeit · 2 Sterne: ≥ ${Math.round(targetWpm(idx) * .75)} WPM / 93 % · 1 Stern: ≥ 85 % Genauigkeit.
+      ${stars === 0 ? '<br><b style="color:var(--bad)">Langsamer tippen, sauberer treffen – dann klappt’s.</b>' : ''}
+      Bonus: +${bonus} XP</p></div>`;
+    const hasNext = idx + 1 < LESSONS.length && lessonUnlocked(idx + 1);
+    resultScreen(L.title, r, extra, () => startLesson(idx), hasNext ? () => startLesson(idx + 1) : null);
+  }, () => go('lessons'));
+}
+
+function startWeakTraining() {
+  const weak = store.weakChars();
+  typingScreen('Schwachstellen', weak.length ? `Fokus auf: ${weak.join(' ')}` : 'Noch zu wenig Daten – gemischtes Training', generateWeakText(weak), (r) => {
+    store.data.xp += r.xp;
+    store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'weak' });
+    checkGlobalAchievements(r);
+    store.save(); renderRank();
+    resultScreen('Schwachstellen-Training', r, '', startWeakTraining);
+  }, () => go('home'));
+}
+
+// ---------- Code-Schmiede ----------
+function startCode(i) {
+  const L = CODE_LEVELS[i];
+  typingScreen(`Code ${i + 1}: ${L.title}`, `<span style="text-transform:none;letter-spacing:0">${esc(L.chars)} · ${esc(L.hint)}</span>`, generateCodeText(i), (r) => {
+    const prev = store.data.code[i] || { bestWpm: 0, bestAcc: 0 };
+    store.data.code[i] = { bestWpm: Math.max(prev.bestWpm, r.wpm), bestAcc: Math.max(prev.bestAcc, r.acc) };
+    store.data.xp += r.xp;
+    store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'code' + i });
+    checkGlobalAchievements(r);
+    store.save(); renderRank();
+    resultScreen(`Code ${i + 1}: ${L.title}`, r, '', () => startCode(i), i + 1 < CODE_LEVELS.length ? () => startCode(i + 1) : null);
+  }, () => go('lessons'));
+}
+
+// ---------- Eigene Texte ----------
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function addCustomText(title, raw) {
+  const text = sanitize(raw);
+  if (text.length < 20) { toast('Text zu kurz', 'Mindestens 20 tippbare Zeichen.'); return false; }
+  store.data.customTexts.push({ id: Date.now().toString(36), title: title.trim() || text.slice(0, 30), text, pos: 0 });
+  store.save();
+  return true;
+}
+
+function startCustom(id) {
+  const T = store.data.customTexts.find((t) => t.id === id);
+  if (!T) return go('lessons');
+  const c = chunkAt(T.text, T.pos);
+  const pct = Math.round((T.pos / T.text.length) * 100);
+  typingScreen(esc(T.title), `Eigener Text · ${pct} % geschafft`, c.text, (r) => {
+    T.pos = c.next;
+    store.data.xp += r.xp;
+    store.data.history.push({ date: Date.now(), wpm: r.wpm, acc: r.acc, mode: 'custom' });
+    checkGlobalAchievements(r);
+    store.save(); renderRank();
+    resultScreen(esc(T.title), r, c.next === 0 ? '<p class="muted">Text komplett getippt – nächste Runde beginnt von vorn.</p>' : '',
+      () => { T.pos = Math.max(0, T.text.lastIndexOf(c.text)); startCustom(id); }, () => startCustom(id));
+  }, () => go('lessons'));
+}
+
+// ---------- Fortschritt pro Taste ----------
+let selectedKey = null;
+function renderKeyProgress() {
+  const keys = store.trackedKeys();
+  const pickEl = $('#keyPick'), chart = $('#keyChart');
+  if (!pickEl) return;
+  if (!keys.length) { chart.innerHTML = '<p class="muted">Noch keine Daten – tippe ein paar Lektionen.</p>'; return; }
+  if (!keys.includes(selectedKey)) selectedKey = store.weakChars(1)[0] || keys[0];
+  pickEl.innerHTML = keys.slice(0, 40).map((k) =>
+    `<button class="btn ghost keychip ${k === selectedKey ? 'on' : ''}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
+  pickEl.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { selectedKey = b.dataset.k; renderKeyProgress(); }; });
+
+  const h = store.keyHistory(selectedKey);
+  if (h.length < 1) { chart.innerHTML = `<p class="muted">Für „${esc(selectedKey)}“ gibt es noch zu wenig Anschläge pro Tag.</p>`; return; }
+  const W = 600, H = 140, pad = 24;
+  const x = (i) => pad + (h.length === 1 ? (W - 2 * pad) / 2 : (i / (h.length - 1)) * (W - 2 * pad));
+  const maxErr = Math.max(0.1, ...h.map((d) => d.err));
+  const maxAvg = Math.max(300, ...h.map((d) => d.avg));
+  const yE = (d) => H - pad - (d.err / maxErr) * (H - 2 * pad);
+  const yA = (d) => H - pad - (d.avg / maxAvg) * (H - 2 * pad);
+  const line = (f, col) => h.length > 1
+    ? `<polyline points="${h.map((d, i) => `${x(i)},${f(d)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5"/>` : '';
+  const dots = (f, col) => h.map((d, i) => `<circle cx="${x(i)}" cy="${f(d)}" r="3.5" fill="${col}"><title>${d.date}: ${Math.round(d.err * 100)} % Fehler, ${Math.round(d.avg)} ms, ${d.n} Anschläge</title></circle>`).join('');
+  const first = h[0], last = h[h.length - 1];
+  const trend = (a, b, unit, f) => { const dlt = f(b) - f(a); return `${f(b)} ${unit} <span style="color:${dlt <= 0 ? 'var(--good, #4ade80)' : 'var(--bad, #f87171)'}">(${dlt > 0 ? '+' : ''}${dlt})</span>`; };
+  chart.innerHTML = `<div class="row" style="gap:24px">
+      <div><span class="caps muted" style="font-size:11px">Taste</span><div style="font-size:32px;font-family:monospace">${esc(selectedKey)}</div></div>
+      <div><span class="caps muted" style="font-size:11px">Fehlerquote</span><div>${trend(first, last, '%', (d) => Math.round(d.err * 100))}</div></div>
+      <div><span class="caps muted" style="font-size:11px">Zeit / Anschlag</span><div>${trend(first, last, 'ms', (d) => Math.round(d.avg))}</div></div>
+      <div><span class="caps muted" style="font-size:11px">Tage</span><div>${h.length}</div></div></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:160px;margin-top:8px">
+      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#333"/>
+      ${line(yE, '#f87171')}${line(yA, '#ff9f1f')}${dots(yE, '#f87171')}${dots(yA, '#ff9f1f')}
+      <text x="${pad}" y="${H - 6}" fill="#8b8b93" font-size="10">${first.date}</text>
+      <text x="${W - pad}" y="${H - 6}" fill="#8b8b93" font-size="10" text-anchor="end">${last.date}</text>
+    </svg>`;
+}
+
+// Klick auf Bildschirmtastatur wählt in der Statistik die Taste
+kbEl.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-code]');
+  if (!el || !$('#keyPick')) return;
+  const k = KEY_BY_CODE.get(el.dataset.code);
+  const c = k?.n?.toLowerCase();
+  if (c && c.trim()) { selectedKey = c; renderKeyProgress(); }
+});
+
+// ---------- Views ----------
+const views = {
+  home() {
+    kbWrap.classList.remove('hidden');
+    showTarget(null);
+    homeRowGlow();
+    const d = store.data;
+    const r = store.rank();
+    const nextIdx = Math.max(0, LESSONS.findIndex((l, i) => lessonUnlocked(i) && (d.lessons[l.id]?.stars || 0) < 3));
+    const last = d.history.slice(-10);
+    const avgWpm = last.length ? Math.round(last.reduce((a, h) => a + h.wpm, 0) / last.length) : 0;
+    const mins = d.minutesToday.date === new Date().toISOString().slice(0, 10) ? Math.round(d.minutesToday.ms / 60000) : 0;
+    view.innerHTML = `
+      <h1>Willkommen in der Schmiede</h1>
+      <h2>${r.name} · Level ${r.level}${r.next ? ` · noch ${r.next.xp - d.xp} XP bis ${r.next.name}` : ''}</h2>
+      <div class="grid g4">
+        <div class="card stat"><div class="v">🔥 ${d.streak.count}</div><div class="l">Tage in Folge</div></div>
+        <div class="card stat"><div class="v">${avgWpm}</div><div class="l">Ø WPM (letzte 10)</div></div>
+        <div class="card stat"><div class="v">${mins}/${d.settings.dailyGoal}</div><div class="l">Minuten heute</div>
+          <div class="bar"><i style="width:${Math.min(100, (mins / d.settings.dailyGoal) * 100)}%"></i></div></div>
+        <div class="card stat"><div class="v">${Object.keys(d.achievements).length}/${ACHIEVEMENTS.length}</div><div class="l">Achievements</div></div>
+      </div>
+      <div class="row" style="margin-top:22px">
+        <button class="btn" id="cont">▶ Weiter: ${LESSONS[nextIdx].title}</button>
+        <button class="btn ghost" id="weak">Schwachstellen trainieren</button>
+        <button class="btn ghost" id="game">Funkenregen spielen</button>
+      </div>
+      <p class="muted" style="margin-top:18px">Leg die Finger auf die Grundreihe: <b>A S D F</b> – <b>J K L Ö</b>. Die Farben zeigen, welcher Finger welche Taste drückt.</p>`;
+    $('#cont').onclick = () => startLesson(nextIdx);
+    $('#weak').onclick = startWeakTraining;
+    $('#game').onclick = () => go('game');
+  },
+
+  lessons() {
+    kbWrap.classList.add('hidden');
+    view.innerHTML = `<h1>Lektionen</h1><h2>Von der Grundreihe zum Meisterschmied</h2>
+      <div class="grid g3">${LESSONS.map((l, i) => {
+        const st = store.data.lessons[l.id];
+        const open = lessonUnlocked(i);
+        return `<div class="card lesson ${open ? '' : 'locked'}" data-i="${i}">
+          <div class="num">${i + 1}</div>
+          <div class="t">${l.title}<div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : open ? 'Neu' : '🔒 Gesperrt'}</div></div>
+          ${starHtml(st?.stars || 0)}</div>`;
+      }).join('')}</div>
+      <h2 style="margin-top:28px">Code-Schmiede</h2>
+      <p class="muted">Sonderzeichen fürs Programmieren – Klammern, Operatoren und AltGr-Zeichen wie { } [ ] \\ | ~ @</p>
+      <div class="grid g3">${CODE_LEVELS.map((l, i) => {
+        const st = store.data.code[i];
+        return `<div class="card lesson" data-code="${i}">
+          <div class="num">{${i + 1}}</div>
+          <div class="t">${l.title}<div class="muted" style="font-size:12px;font-family:monospace">${esc(l.chars)}</div>
+          <div class="muted" style="font-size:12px">${st ? `Best: ${st.bestWpm} WPM · ${st.bestAcc} %` : 'Neu'}</div></div></div>`;
+      }).join('')}</div>
+      <h2 style="margin-top:28px">Eigene Texte</h2>
+      <div class="grid g3">${store.data.customTexts.map((t) => `<div class="card lesson" data-custom="${t.id}">
+          <div class="num">📄</div>
+          <div class="t">${esc(t.title)}<div class="muted" style="font-size:12px">${t.text.length} Zeichen · ${Math.round((t.pos / t.text.length) * 100)} %</div></div>
+          <button class="btn ghost" data-del="${t.id}" title="Löschen">✕</button></div>`).join('')}</div>
+      <div class="card" style="margin-top:12px">
+        <input id="ctTitle" class="input" placeholder="Titel (optional)" style="width:100%;margin-bottom:8px">
+        <textarea id="ctText" class="input" rows="5" placeholder="Text hier einfügen – oder eine .txt-Datei laden" style="width:100%"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="ctAdd">Text hinzufügen</button>
+          <label class="btn ghost">.txt laden<input type="file" id="ctFile" accept=".txt,.md,text/plain" hidden></label>
+          <span class="muted" style="font-size:12px">Nicht tippbare Zeichen werden entfernt, „Anführungszeichen“ und Gedankenstriche umgewandelt.</span>
+        </div>
+      </div>`;
+    view.querySelectorAll('.lesson[data-i]').forEach((el) => {
+      el.onclick = () => { const i = +el.dataset.i; if (lessonUnlocked(i)) startLesson(i); };
+    });
+    view.querySelectorAll('.lesson[data-code]').forEach((el) => { el.onclick = () => startCode(+el.dataset.code); });
+    view.querySelectorAll('.lesson[data-custom]').forEach((el) => { el.onclick = () => startCustom(el.dataset.custom); });
+    view.querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm('Diesen Text löschen?')) return;
+        store.data.customTexts = store.data.customTexts.filter((t) => t.id !== b.dataset.del);
+        store.save(); views.lessons();
+      };
+    });
+    $('#ctAdd').onclick = () => { if (addCustomText($('#ctTitle').value, $('#ctText').value)) views.lessons(); };
+    $('#ctFile').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (f && addCustomText(f.name.replace(/\.\w+$/, ''), await f.text())) views.lessons();
+    };
+  },
+
+  game() { startGame(); },
+
+  stats() {
+    kbWrap.classList.remove('hidden');
+    const ks = store.data.keyStats;
+    const m = [];
+    for (const [ch, s] of Object.entries(ks)) {
+      const t = CHAR_MAP.get(ch);
+      if (!t || s.hits + s.misses < 3) continue;
+      const err = s.misses / (s.hits + s.misses);
+      const hue = Math.max(0, 130 - err * 900); // grün → rot
+      m.push([t.code, `hsl(${hue} 85% 50%)`]);
+    }
+    leds.set(m);
+    fingerHint.textContent = 'Heatmap: grün = sicher, rot = viele Fehler';
+    const h = store.data.history.slice(-40);
+    const maxW = Math.max(30, ...h.map((x) => x.wpm));
+    const pts = h.map((x, i) => `${(i / Math.max(1, h.length - 1)) * 600},${120 - (x.wpm / maxW) * 110}`).join(' ');
+    view.innerHTML = `<h1>Statistik</h1><h2>Dein Fortschritt</h2>
+      <div class="grid g3">
+        <div class="card" style="grid-column:span 2"><div class="caps muted" style="font-size:11px">WPM-Verlauf (letzte ${h.length} Runden)</div>
+          <svg viewBox="0 0 600 125" style="width:100%;height:140px">${h.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#ff5a1f" stroke-width="2.5"/>` : ''}
+          <text x="0" y="10" fill="#8b8b93" font-size="10">${maxW} WPM</text></svg></div>
+        <div class="card"><div class="caps muted" style="font-size:11px">Schwächste Tasten</div>
+          <div style="font-size:28px;font-family:monospace;margin-top:10px">${store.weakChars().join(' ') || '–'}</div></div>
+      </div>
+      <h2 style="margin-top:24px">Fortschritt pro Taste</h2>
+      <div class="card"><div id="keyPick" class="row" style="flex-wrap:wrap;gap:6px"></div>
+        <div id="keyChart" style="margin-top:12px"></div>
+        <p class="muted" style="font-size:12px">Tipp: Klicke auf eine Taste der Bildschirmtastatur. Rot = Fehlerquote, Orange = Zeit pro Anschlag.</p></div>
+      <h2 style="margin-top:24px">Achievements</h2>
+      <div class="grid g4">${ACHIEVEMENTS.map((a) => `<div class="card achv ${store.data.achievements[a.id] ? '' : 'locked'}">
+        <div class="i">${a.icon}</div><div><b>${a.title}</b><div class="muted" style="font-size:12px">${a.desc}</div></div></div>`).join('')}</div>`;
+    renderKeyProgress();
+  },
+
+  settings() {
+    kbWrap.classList.add('hidden');
+    const s = store.data.settings;
+    view.innerHTML = `<h1>Einstellungen</h1><h2>App & Hardware</h2>
+      <div class="grid g3">
+        <div class="card">
+          <h3>Training</h3>
+          <label class="toggle"><input type="checkbox" id="sLed" ${s.led ? 'checked' : ''}> Nächste Taste beleuchten</label>
+          <label class="toggle"><input type="checkbox" id="sFc" ${s.fingerColors ? 'checked' : ''}> Fingerfarben anzeigen</label>
+          <label class="toggle"><input type="checkbox" id="sSnd" ${s.sound ? 'checked' : ''}> Sound</label>
+          <label class="toggle">Tagesziel <input type="number" id="sGoal" min="1" max="120" value="${s.dailyGoal}" style="width:60px"> Minuten</label>
+        </div>
+        <div class="card" style="grid-column:span 2">
+          <h3>ANVIL LEDs</h3>
+          <p class="muted">Die nächste Taste leuchtet in der Farbe des zuständigen Fingers, bei einem Fehler blinkt sie kurz rot.
+          Beim Ausschalten oder Schließen der App kommt deine normale Beleuchtung zurück.
+          Einmal „Tastatur verbinden“ und die Ausgabe einschalten – danach verbindet sich die App bei jedem Start selbst.
+          Die übrigen Knöpfe dienen nur der Fehlersuche.</p>
+          <div class="row"><button class="btn" id="hidConnect">Tastatur verbinden</button>
+          <button class="btn ghost" id="hidProbe">Kanal prüfen</button>
+          <button class="btn ghost" id="hidKeyTest">Tastentest (A blau)</button>
+          <button class="btn ghost" id="hidMapTest">Zuordnung prüfen</button>
+          <button class="btn ghost" id="hidWalk">Lauflicht (alle Tasten)</button>
+          <button class="btn ghost" id="hidStatus">Status</button>
+          <label class="toggle"><input type="checkbox" id="hidOn" ${hid.enabled ? 'checked' : ''}> LED-Ausgabe an Tastatur senden</label></div>
+          <pre id="hidInfo">${hid.device ? JSON.stringify(hid.info(), null, 2) : hid.supported ? 'Nicht verbunden.' : 'WebHID nicht verfügbar.'}</pre>
+        </div>
+        <div class="card">
+          <h3>Daten</h3>
+          <p class="muted">Fortschritt wird lokal gespeichert.</p>
+          <button class="btn ghost" id="reset">Fortschritt zurücksetzen</button>
+        </div>
+      </div>`;
+    const bind = (id, key) => { $(id).onchange = (e) => { s[key] = e.target.checked; store.save(); applyFingerColors(); }; };
+    bind('#sLed', 'led'); bind('#sFc', 'fingerColors'); bind('#sSnd', 'sound');
+    $('#sGoal').onchange = (e) => { s.dailyGoal = Math.max(1, +e.target.value || 10); store.save(); };
+    $('#hidOn').onchange = async (e) => {
+      if (e.target.checked && !hid.device) {
+        e.target.checked = false;
+        $('#hidInfo').textContent = 'Bitte zuerst "Tastatur verbinden".';
+        return;
+      }
+      hid.autoOn = e.target.checked;
+      await hid.setEnabled(e.target.checked);
+    };
+    $('#hidConnect').onclick = async () => {
+      try { $('#hidInfo').textContent = JSON.stringify(await hid.connect(), null, 2); }
+      catch (err) { $('#hidInfo').textContent = 'Fehler: ' + err.message; }
+    };
+    $('#hidProbe').onclick = async () => {
+      $('#hidInfo').textContent = 'Frage Tastatur ab …';
+      try { $('#hidInfo').textContent = JSON.stringify(await hid.probe(), null, 2); }
+      catch (err) { $('#hidInfo').textContent = 'Fehler: ' + err.message; }
+    };
+    $('#hidStatus').onclick = () => { $('#hidInfo').textContent = JSON.stringify(hid.status(), null, 2); };
+    $('#hidKeyTest').onclick = async () => {
+      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      const info = $('#hidInfo');
+      hid.log.length = 0;
+      try { info.textContent = await hid.keyTest((q) => confirm(q), (t) => { info.textContent = t; }); }
+      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+    };
+    $('#hidWalk').onclick = async () => {
+      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      const info = $('#hidInfo');
+      try { info.textContent = await hid.walkTest((t) => { info.textContent = t; }); }
+      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+    };
+    $('#hidMapTest').onclick = async () => {
+      if (!hid.device) { $('#hidInfo').textContent = 'Bitte zuerst die Tastatur verbinden.'; return; }
+      const info = $('#hidInfo');
+      info.textContent = 'Esc, F, J und Pfeil rechts leuchten jetzt 4 Sekunden weiß …';
+      try { info.textContent = await hid.mapTest(); }
+      catch (err) { info.textContent = 'Fehler: ' + err.message + '\n\n' + hid.rawLog(20); }
+    };
+    $('#reset').onclick = () => { if (confirm('Wirklich den gesamten Fortschritt löschen?')) { store.reset(); renderRank(); go('home'); } };
+  },
+};
+
+function homeRowGlow() {
+  if (!store.data.settings.led) return leds.clear();
+  leds.set(['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'].map((c) => [c, FINGERS[KEY_BY_CODE.get(c).f].color]));
+}
+
+// ---------- Funkenregen (Spielmodus) ----------
+let gameLoop = null;
+function stopGame() { if (gameLoop) cancelAnimationFrame(gameLoop); gameLoop = null; activeHandler = null; }
+
+function startGame() {
+  kbWrap.classList.remove('hidden');
+  view.classList.add('fill');
+  const maxLesson = LESSONS.reduce((m, l, i) => (store.data.lessons[l.id] ? i : m), 0);
+  view.innerHTML = `<div class="row" style="justify-content:space-between">
+      <div><h1>Funkenregen</h1><h2>Tippe die Wörter, bevor sie auf den Amboss fallen · Highscore ${store.data.gameHigh}</h2></div>
+      <div class="hud"><div>Punkte<b id="gScore">0</b></div><div>Leben<b id="gLives">❤❤❤</b></div><div>Stufe<b id="gLvl">1</b></div></div>
+    </div>
+    <div class="arena" id="arena"><div class="floor"></div>
+      <div class="overlay" id="ov"><div><h1>Bereit?</h1><p class="muted">Leertaste zum Starten</p></div></div></div>`;
+  const arena = $('#arena');
+  let pool = gameWords(maxLesson), pi = 0;
+  let words = [], buf = '', score = 0, lives = 3, lvl = 1, spawnT = 0, running = false, lastT = 0, typed = 0;
+
+  function spawn() {
+    const text = pool[pi++ % pool.length];
+    const el = document.createElement('div');
+    el.className = 'word';
+    arena.appendChild(el);
+    const x = 20 + Math.random() * Math.max(0, arena.clientWidth - 40 - text.length * 14);
+    words.push({ text, el, x, y: -30, v: 22 + lvl * 7 + Math.random() * 10 });
+  }
+  function target() {
+    return buf ? words.filter((w) => w.text.startsWith(buf)).sort((a, b) => b.y - a.y)[0] : null;
+  }
+  function sparks(x, y) {
+    for (let i = 0; i < 14; i++) {
+      const s = document.createElement('div');
+      s.className = 'spark';
+      arena.appendChild(s);
+      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 50;
+      s.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, opacity: 0 }], { duration: 500, easing: 'ease-out' });
+      s.style.left = x + 'px'; s.style.top = y + 'px';
+      setTimeout(() => s.remove(), 500);
+    }
+  }
+  function draw() {
+    const t = target();
+    for (const w of words) {
+      const n = w === t ? buf.length : 0;
+      w.el.innerHTML = `<span class="hit">${w.text.slice(0, n)}</span>${w.text.slice(n)}`;
+      w.el.classList.toggle('target', w === t);
+      w.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
+    }
+    $('#gScore').textContent = score;
+    $('#gLives').textContent = '❤'.repeat(lives) || '–';
+    $('#gLvl').textContent = lvl;
+    const next = t ? t.text[buf.length] : words.sort((a, b) => b.y - a.y)[0]?.text[0];
+    showTarget(next ?? null);
+  }
+  function tick(ts) {
+    const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(0.9, 3 - lvl * 0.25); }
+    const floor = arena.clientHeight - 34;
+    for (const w of [...words]) {
+      w.y += w.v * dt;
+      if (w.y > floor) {
+        w.el.remove(); words = words.filter((x) => x !== w);
+        lives--; buf = ''; beep(110, 0.25, 0.06);
+        leds.flash(ROWS.flat().map((k) => k.code), '#ff2020', 300);
+        if (lives <= 0) return gameOver();
+      }
+    }
+    draw();
+    gameLoop = requestAnimationFrame(tick);
+  }
+  function gameOver() {
+    running = false; stopGame(); showTarget(null);
+    const best = score > store.data.gameHigh;
+    if (best) store.data.gameHigh = score;
+    const xp = Math.round(score / 10);
+    store.data.xp += xp;
+    store.touchStreak(1);
+    if (score >= 500) unlock('game500');
+    store.save(); renderRank();
+    arena.insertAdjacentHTML('beforeend', `<div class="overlay"><div><h1>${best ? 'Neuer Highscore!' : 'Game Over'}</h1>
+      <p>${score} Punkte · +${xp} XP · ${typed} Wörter</p><p class="muted">Leertaste für neue Runde</p></div></div>`);
+    activeHandler = (e) => { if (e.key === ' ') startGame(); };
+  }
+
+  activeHandler = (e) => {
+    if (!running) {
+      if (e.key === ' ') { running = true; $('#ov').remove(); lastT = performance.now(); gameLoop = requestAnimationFrame(tick); }
+      return;
+    }
+    if (e.key === 'Escape') { stopGame(); return go('home'); }
+    if (e.key === 'Backspace') { buf = buf.slice(0, -1); return; }
+    const ch = charFromEvent(e);
+    if (!ch || ch === ' ') return;
+    const nb = buf + ch;
+    if (words.some((w) => w.text.startsWith(nb))) {
+      buf = nb; beep(600, 0.02, 0.015);
+      const done = words.find((w) => w.text === buf);
+      if (done) {
+        sparks(done.x + done.text.length * 7, done.y + 14);
+        done.el.remove(); words = words.filter((w) => w !== done);
+        score += done.text.length * 10 * lvl; typed++; buf = '';
+        if (typed % 8 === 0) { lvl++; toast('Stufe ' + lvl, 'Die Funken fallen schneller!'); }
+        beep(1000, 0.06, 0.03);
+      }
+    } else {
+      leds.flash([e.code], '#ff2020', 200); beep(140, 0.08, 0.04);
+    }
+  };
+}
+
+// ---------- Navigation ----------
+let current = 'home';
+function go(name) {
+  if (current === 'game') stopGame();
+  view.classList.remove('fill');
+  activeHandler = null;
+  current = name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  views[name]();
+}
+document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { b.blur(); go(b.dataset.view); }));
+
+renderKeyboard();
+renderRank();
+go('home');

@@ -1,0 +1,54 @@
+# ANVIL Trainer
+
+Gamifizierter 10-Finger-Trainer für die ANVIL Tastatur (ISO-DE), läuft auf Linux, Windows und macOS (Electron).
+
+## Starten
+
+```bash
+npm install
+npm start
+```
+
+## Pakete bauen
+
+```bash
+npm run dist:linux   # AppImage + .deb
+npm run dist:win     # Installer + portable .exe (am besten unter Windows bauen)
+npm run dist:mac     # .dmg (nur unter macOS)
+```
+
+## Features
+
+- **15 Lektionen** von der Grundreihe bis zu ganzen Sätzen; neue Tasten werden schrittweise freigeschaltet
+- **Fingerfarben & Live-Hinweis**: Die nächste Taste leuchtet in der Farbe des zuständigen Fingers, inklusive der richtigen Shift-Seite
+- **Sterne, XP, Ränge** (Lehrling → Legende der Esse), Combos, Tagesziel, Streak, 12 Achievements
+- **Funkenregen**: Arcade-Modus, bei dem fallende Wörter abgetippt werden
+- **Schwachstellen-Training**: Übungstexte, die sich nach deinen Fehler- und Zeitdaten pro Taste richten
+- **Statistik**: WPM-Verlauf und Fehler-Heatmap auf der Tastatur
+- **Fortschritt pro Taste**: Fehlerquote und Zeit pro Anschlag im Tagesverlauf (Taste in der Statistik anklicken)
+- **Code-Schmiede**: 5 Stufen Programmier-Sonderzeichen – Klammern, Operatoren, Strings, AltGr-Zeichen (`@ \ | ~ { } [ ]`)
+- **Eigene Texte**: Text einfügen oder `.txt` laden; wird in Abschnitten getippt, Fortschritt wird gemerkt
+
+## LEDs der echten Tastatur
+
+Die nächste Taste leuchtet auf der ANVIL Native 75 MX in der Farbe des zuständigen Fingers, bei einem Fehler blinkt sie kurz rot.
+Beim Ausschalten der LED-Ausgabe oder Schließen der App kommt die ursprüngliche Beleuchtung zurück.
+
+**Einrichten:** Einstellungen → „Tastatur verbinden“ → „LED-Ausgabe an Tastatur senden“ einschalten.
+Danach verbindet sich die App bei jedem Start selbst und schaltet die Ausgabe wieder ein.
+
+**Technik** (`src/led.js`): Die App beschreibt nur „welche Taste in welcher Farbe“, Treiber setzen das um –
+`VirtualDriver` für die Bildschirmtastatur, `HidDriver` für die echte Tastatur.
+Das Protokoll stammt aus einem Mitschnitt von ANVIL Forge (`tools/forge-mitschnitt.js`):
+
+- Raw HID: VID `0x7470`, PID `0x0002`, Usage-Page `0xFF60`, Usage `0x61`, Report-ID 0, 32 Byte, Antwort auf jede Anfrage
+- `07 00 02 <LED> <R> <G> <B>` setzt die Farbe einer Taste, `08 00 02 <LED>` liest sie
+- `07 00 03 <LED> <Helligkeit>` setzt die Helligkeit einer einzelnen Taste (Forge: `ff`)
+- `07 00 01 01` schaltet die Tastenfarben ein. `09 00` / `09 03` schreibt in den Dauerspeicher, das macht die App nie
+- Die LED-Nummern (85 LEDs) stehen in `LED_ORDER`. Prüfen lassen sie sich mit „Lauflicht (alle Tasten)“
+
+Die Diagnose-Buttons in den Einstellungen (Kanal prüfen, Tastentest, Zuordnung prüfen, Lauflicht, Status) bleiben für die Fehlersuche erhalten.
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).

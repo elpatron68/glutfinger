@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>ANVIL Trainer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span> ANVIL <span class="thin">TRAINER</span></div>
+    <nav>
+      <button data-view="home" class="active">Schmiede</button>
+      <button data-view="lessons">Lektionen</button>
+      <button data-view="game">Funkenregen</button>
+      <button data-view="stats">Statistik</button>
+      <button data-view="settings">Einstellungen</button>
+    </nav>
+    <div class="rankchip" id="rankchip"></div>
+  </header>
+
+  <main id="view"></main>
+
+  <section class="kbwrap" id="kbwrap">
+    <div class="finger-hint" id="fingerHint"></div>
+    <div class="keyboard" id="keyboard"></div>
+  </section>
+
+  <div id="toasts"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+// Fortschritt, XP, Ränge, Achievements – persistent in localStorage
+const KEY = 'anvil-trainer-v1';
+
+export const RANKS = [
+  { xp: 0, name: 'Lehrling' },
+  { xp: 500, name: 'Funkenschläger' },
+  { xp: 1500, name: 'Geselle' },
+  { xp: 4000, name: 'Schmied' },
+  { xp: 9000, name: 'Waffenschmied' },
+  { xp: 18000, name: 'Meisterschmied' },
+  { xp: 35000, name: 'Legende der Esse' },
+];
+
+export const ACHIEVEMENTS = [
+  { id: 'first', icon: '🔥', title: 'Erster Funke', desc: 'Erste Lektion abgeschlossen' },
+  { id: 'perfect', icon: '💎', title: 'Makellos', desc: 'Eine Runde mit 100 % Genauigkeit' },
+  { id: 'wpm20', icon: '⚡', title: 'Warmgelaufen', desc: '20 WPM erreicht' },
+  { id: 'wpm40', icon: '🚀', title: 'Glühendes Eisen', desc: '40 WPM erreicht' },
+  { id: 'wpm60', icon: '☄️', title: 'Damaszener', desc: '60 WPM erreicht' },
+  { id: 'combo50', icon: '🔗', title: 'Kettenreaktion', desc: '50 Zeichen ohne Fehler' },
+  { id: 'combo200', icon: '⛓️', title: 'Unzerbrechlich', desc: '200 Zeichen ohne Fehler' },
+  { id: 'streak3', icon: '📅', title: 'Dranbleiber', desc: '3 Tage in Folge geübt' },
+  { id: 'streak7', icon: '🗓️', title: 'Eiserne Routine', desc: '7 Tage in Folge geübt' },
+  { id: 'home', icon: '🏠', title: 'Zuhause', desc: 'Grundreihe gemeistert (3 Sterne)' },
+  { id: 'allstars', icon: '⭐', title: 'Sternenschmied', desc: 'Alle Lektionen mit 3 Sternen' },
+  { id: 'game500', icon: '🎯', title: 'Funkenfänger', desc: '500 Punkte im Funkenregen' },
+];
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function defaults() {
+  return {
+    xp: 0,
+    lessons: {}, // id -> { stars, bestWpm, bestAcc }
+    keyStats: {}, // char -> { hits, misses, totalMs }
+    history: [], // { date, wpm, acc, mode }
+    achievements: {},
+    streak: { last: null, count: 0 },
+    gameHigh: 0,
+    settings: { led: true, fingerColors: true, sound: true, dailyGoal: 10 },
+    minutesToday: { date: today(), ms: 0 },
+    keyDaily: {}, // 'YYYY-MM-DD' -> { char: [hits, misses, totalMs] }
+    customTexts: [], // { id, title, text, pos }
+    code: {}, // levelIdx -> { bestWpm, bestAcc }
+  };
+}
+
+export const store = {
+  data: (() => {
+    try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
+  })(),
+  save() { localStorage.setItem(KEY, JSON.stringify(this.data)); },
+  reset() { this.data = defaults(); this.save(); },
+
+  rank() {
+    let r = RANKS[0], next = null;
+    for (let i = 0; i < RANKS.length; i++) if (this.data.xp >= RANKS[i].xp) { r = RANKS[i]; next = RANKS[i + 1] || null; }
+    const level = RANKS.indexOf(r) + 1;
+    const pct = next ? (this.data.xp - r.xp) / (next.xp - r.xp) : 1;
+    return { ...r, level, next, pct };
+  },
+
+  recordKey(ch, ok, ms) {
+    const k = (this.data.keyStats[ch.toLowerCase()] ||= { hits: 0, misses: 0, totalMs: 0 });
+    if (ok) { k.hits++; if (ms && ms < 3000) k.totalMs += ms; } else k.misses++;
+    // Tagesverlauf pro Taste
+    const day = (this.data.keyDaily[today()] ||= {});
+    const d = (day[ch.toLowerCase()] ||= [0, 0, 0]);
+    if (ok) { d[0]++; if (ms && ms < 3000) d[2] += ms; } else d[1]++;
+  },
+
+  // Verlauf einer Taste: [{ date, err (0..1), avg (ms), n }]
+  keyHistory(ch) {
+    return Object.keys(this.data.keyDaily).sort().map((date) => {
+      const d = this.data.keyDaily[date][ch];
+      if (!d || d[0] + d[1] < 3) return null;
+      return { date, err: d[1] / (d[0] + d[1]), avg: d[0] ? d[2] / d[0] : 0, n: d[0] + d[1] };
+    }).filter(Boolean);
+  },
+
+  // Tasten mit Tagesverlauf, nach Häufigkeit sortiert
+  trackedKeys() {
+    const tot = {};
+    for (const day of Object.values(this.data.keyDaily))
+      for (const [c, d] of Object.entries(day)) if (c.trim()) tot[c] = (tot[c] || 0) + d[0] + d[1];
+    return Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
+  },
+
+  weakChars(n = 6) {
+    return Object.entries(this.data.keyStats)
+      .filter(([c, s]) => c.trim() && s.hits + s.misses >= 8)
+      .map(([c, s]) => ({ c, err: s.misses / (s.hits + s.misses), avg: s.totalMs / Math.max(1, s.hits) }))
+      .filter((x) => x.err > 0.03 || x.avg > 450)
+      .sort((a, b) => b.err * 3 + b.avg / 1000 - (a.err * 3 + a.avg / 1000))
+      .slice(0, n)
+      .map((x) => x.c);
+  },
+
+  touchStreak(ms) {
+    const t = today();
+    const s = this.data.streak;
+    if (s.last !== t) {
+      const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      s.count = s.last === y ? s.count + 1 : 1;
+      s.last = t;
+    }
+    if (this.data.minutesToday.date !== t) this.data.minutesToday = { date: t, ms: 0 };
+    // Tagesverlauf auf 180 Tage begrenzen
+    const days = Object.keys(this.data.keyDaily).sort();
+    for (const old of days.slice(0, Math.max(0, days.length - 180))) delete this.data.keyDaily[old];
+    this.data.minutesToday.ms += ms;
+  },
+
+  unlock(id) {
+    if (this.data.achievements[id]) return null;
+    this.data.achievements[id] = Date.now();
+    return ACHIEVEMENTS.find((a) => a.id === id);
+  },
+};
