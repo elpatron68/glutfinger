@@ -3,6 +3,14 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.4] – 2026-12-19
+
+- README: Aussprache von Glutfinger als Untertitel ([434e2d8](https://github.com/elpatron68/glutfinger/commit/434e2d8))
+- Abhängigkeiten: Sicherheitslücken in tar, minimatch und semver per Override geschlossen ([4498a87](https://github.com/elpatron68/glutfinger/commit/4498a87))
+- Weitere Tastaturlayouts: CH, US, UK, Colemak, Dvorak (ISO/ANSI) ([6790059](https://github.com/elpatron68/glutfinger/commit/6790059))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.3...v0.1.4)
+
 ## [v0.1.3] – 2026-12-19
 
 - UI-Tests mit Playwright (Electron) und CI-Job ([d52ac4e](https://github.com/elpatron68/glutfinger/commit/d52ac4e))
