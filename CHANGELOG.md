@@ -3,6 +3,12 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.5] – 2026-12-19
+
+- UI-Tests: Electron vor den Tests einmal laden (behebt ETXTBSY in der CI) ([128d926](https://github.com/elpatron68/glutfinger/commit/128d926))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.4...v0.1.5)
+
 ## [v0.1.4] – 2026-12-19
 
 - README: Aussprache von Glutfinger als Untertitel ([434e2d8](https://github.com/elpatron68/glutfinger/commit/434e2d8))
