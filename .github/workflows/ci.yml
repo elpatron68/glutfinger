@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Syntax prüfen
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check tools/forge-mitschnitt.js
+          for f in src/*.js; do node --input-type=module --check < "$f" || exit 1; done

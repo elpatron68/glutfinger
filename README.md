@@ -49,6 +49,19 @@ Das Protokoll stammt aus einem Mitschnitt von ANVIL Forge (`tools/forge-mitschni
 
 Die Diagnose-Buttons in den Einstellungen (Kanal prüfen, Tastentest, Zuordnung prüfen, Lauflicht, Status) bleiben für die Fehlersuche erhalten.
 
+## CI/CD
+
+- **CI** (`.github/workflows/ci.yml`): Bei jedem Push und Pull Request auf `main` werden die Abhängigkeiten installiert und alle Skripte auf Syntaxfehler geprüft.
+- **Release** (`.github/workflows/release.yml`): Ein Tag `v*` baut die App für Windows (Installer + portable), Linux (AppImage + deb) und macOS (dmg, Intel + Apple Silicon)
+  und legt ein GitHub-Release mit allen Dateien an. Die Version kommt aus dem Tag, Tags mit Bindestrich (z. B. `v0.2.0-beta.1`) werden Vorabversionen.
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Die Builds sind nicht signiert: Windows zeigt beim ersten Start eine SmartScreen-Warnung, macOS verlangt „Rechtsklick → Öffnen“.
+
 ## Lizenz
 
 MIT – siehe [LICENSE](LICENSE).

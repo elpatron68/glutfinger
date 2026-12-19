@@ -25,12 +25,14 @@
       "preload.js",
       "src/**/*"
     ],
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "category": "Education"
+      "category": "Education",
+      "maintainer": "Markus (https://github.com/elpatron68)"
     },
     "win": {
       "target": [
@@ -38,9 +40,21 @@
         "portable"
       ]
     },
+    "nsis": {
+      "artifactName": "${name}-${version}-win-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "${name}-${version}-win-${arch}-portable.${ext}"
+    },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ],
       "category": "public.app-category.education"
     }
