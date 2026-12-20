@@ -3,6 +3,14 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.7] – 2026-12-20
+
+- CI: GITHUB_TOKEN auf Leserechte begrenzen (CodeQL actions/missing-workflow-permissions) ([374b036](https://github.com/elpatron68/glutfinger/commit/374b036))
+- Update-Prüfung: Hinweis bei neuer Version, Datenschutz und Sicherheitsrichtlinie ([50131cc](https://github.com/elpatron68/glutfinger/commit/50131cc))
+- Datenschutzhinweise (privacy.md, Englisch/Deutsch) und Verweis in den READMEs ([9f05450](https://github.com/elpatron68/glutfinger/commit/9f05450))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.6...v0.1.7)
+
 ## [v0.1.6] – 2026-12-20
 
 - App-Icon: glühende Tastmarke auf dunkler Tastenkappe ([4707c6e](https://github.com/elpatron68/glutfinger/commit/4707c6e))
