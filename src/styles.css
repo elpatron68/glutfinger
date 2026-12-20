@@ -156,3 +156,7 @@ label.toggle { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .keychip.on { border-color: var(--accent, #ff5a1f); color: var(--accent, #ff5a1f); }
 .lesson [data-del] { margin-left: auto; padding: 2px 8px; }
 #view .key, #keyboard .key { cursor: default; }
+
+/* Update-Hinweis: bleibt stehen, bis er weggeklickt wird */
+.toast.update { max-width: 340px; }
+.toast.update a.btn { text-decoration: none; }

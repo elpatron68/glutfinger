@@ -98,3 +98,16 @@ test('ohne verbundene Tastatur lässt sich die LED-Ausgabe nicht einschalten', a
   await expect(hidOn).not.toBeChecked();
   await expect(page.locator('#hidInfo')).toContainText('Tastatur verbinden');
 });
+
+test('Update-Prüfung: im Testbetrieb keine Anfrage, Schalter bleibt gespeichert', async ({ glut }) => {
+  let page = glut.page;
+  await nav(page, 'settings');
+  await expect(page.locator('#sUpd')).toBeChecked();
+  await page.locator('#updNow').click();
+  await expect(page.locator('#updInfo')).toContainText('Testbetrieb');
+  await page.locator('#sUpd').uncheck();
+  page = await glut.restart();
+  await nav(page, 'settings');
+  await expect(page.locator('#sUpd')).not.toBeChecked();
+  await expect(page.locator('.toast.update')).toHaveCount(0);
+});

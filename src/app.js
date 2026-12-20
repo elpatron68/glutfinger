@@ -98,6 +98,34 @@ function toast(title, text) {
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => el.remove(), 4200);
 }
+// ------------------------------------------------------------------ Updates
+const UPDATE_KEY = 'glutfinger-update-check'; // Zeitpunkt der letzten automatischen Prüfung
+async function checkForUpdate() {
+  if (!window.updates) throw new Error(tr('nicht verfügbar', 'not available'));
+  return window.updates.check();
+}
+function showUpdateNotice(r) {
+  const el = document.createElement('div');
+  el.className = 'toast update';
+  el.innerHTML = `<b>${tr('Neue Version verfügbar', 'New version available')}</b>${tr(`Glutfinger ${esc(r.latest)} ist erschienen (installiert: ${esc(r.current)}).`, `Glutfinger ${esc(r.latest)} is out (installed: ${esc(r.current)}).`)}
+    <div class="row" style="margin-top:8px"><a class="btn" href="${esc(r.url)}" target="_blank">${tr('Herunterladen', 'Download')}</a><button class="btn ghost">${tr('Später', 'Later')}</button></div>`;
+  el.querySelector('button').onclick = () => el.remove();
+  el.querySelector('a').addEventListener('click', () => el.remove());
+  $('#toasts').appendChild(el);
+}
+// Höchstens einmal am Tag, still im Hintergrund – Fehler (z. B. offline) werden ignoriert.
+async function autoUpdateCheck() {
+  if (store.data.settings.updateCheck === false) return;
+  const last = +localStorage.getItem(UPDATE_KEY) || 0;
+  if (Date.now() - last < 24 * 3600 * 1000) return;
+  try {
+    const r = await checkForUpdate();
+    if (r.offline) return;
+    localStorage.setItem(UPDATE_KEY, String(Date.now()));
+    if (r.newer) showUpdateNotice(r);
+  } catch { /* nächster Versuch beim nächsten Start */ }
+}
+
 function unlock(id) {
   const a = store.unlock(id);
   if (a) { toast(tr('Achievement freigeschaltet', 'Achievement unlocked'), `${a.icon} ${a.title}`); beep(880, 0.15, 0.05); }
@@ -1002,11 +1030,31 @@ const views = {
           <pre id="hidInfo">${hid.device ? JSON.stringify(hid.info(), null, 2) : hid.supported ? tr('Nicht verbunden.', 'Not connected.') : tr('WebHID nicht verfügbar.', 'WebHID not available.')}</pre>
         </div>
         <div class="card">
+          <h3>${tr('Updates', 'Updates')}</h3>
+          <label class="toggle"><input type="checkbox" id="sUpd" ${s.updateCheck !== false ? 'checked' : ''}> ${tr('Einmal am Tag nach neuer Version suchen', 'Check for a new version once a day')}</label>
+          <p class="muted" style="font-size:12px">${tr('Fragt nur GitHub nach der neuesten Version. Es wird nichts automatisch installiert.', 'Only asks GitHub for the latest version. Nothing is installed automatically.')}</p>
+          <div class="row"><button class="btn ghost" id="updNow">${tr('Jetzt prüfen', 'Check now')}</button></div>
+          <p class="muted" id="updInfo" style="font-size:12px"></p>
+        </div>
+        <div class="card">
           <h3>${tr('Daten', 'Data')}</h3>
           <p class="muted">${tr('Fortschritt wird lokal gespeichert.', 'Progress is stored locally.')}</p>
           <button class="btn ghost" id="reset">${tr('Fortschritt zurücksetzen', 'Reset progress')}</button>
         </div>
       </div>`;
+    $('#sUpd').onchange = (e) => { s.updateCheck = e.target.checked; store.save(); };
+    $('#updNow').onclick = async () => {
+      const info = $('#updInfo');
+      info.textContent = tr('Prüfe …', 'Checking …');
+      try {
+        const r = await checkForUpdate();
+        if (r.newer) { info.innerHTML = `${tr('Neue Version', 'New version')} <b>${esc(r.latest)}</b> – <a href="${esc(r.url)}" target="_blank">${tr('zur Download-Seite', 'go to download page')}</a>`; }
+        else if (r.offline) info.textContent = tr(`Installiert: ${r.current} (Testbetrieb, keine Abfrage)`, `Installed: ${r.current} (test mode, no request)`);
+        else info.textContent = tr(`Du hast die neueste Version (${r.current}).`, `You have the latest version (${r.current}).`);
+      } catch (err) {
+        info.textContent = tr('Prüfung fehlgeschlagen: ', 'Check failed: ') + err.message;
+      }
+    };
     $('#sLang').onchange = (e) => setLang(e.target.value);
     $('#sTextLang').onchange = (e) => setTextLang(e.target.value);
     $('#sLayout').onchange = (e) => setLayout(e.target.value);
@@ -1194,6 +1242,7 @@ document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { b.bl
 renderKeyboard();
 renderRank();
 go('home');
+autoUpdateCheck();
 
 // Beim ersten Start das Layout des Systems übernehmen (lädt neu, wenn es vom Vorschlag abweicht).
 if (!layoutChosen) {
