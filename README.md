@@ -174,3 +174,7 @@ from the commit messages since the previous tag (`tools/changelog.mjs`), commits
 ## License
 
 MIT – see [LICENSE](LICENSE).
+
+## Privacy
+
+Glutfinger stores everything locally and sends no data – see [privacy.md](privacy.md).

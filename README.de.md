@@ -172,3 +172,7 @@ automatisch aus den Commit-Nachrichten seit dem letzten Tag fort (`tools/changel
 ## Lizenz
 
 MIT – siehe [LICENSE](LICENSE).
+
+## Datenschutz
+
+Glutfinger speichert alles lokal und sendet keine Daten – siehe [privacy.md](privacy.md#deutsch).
