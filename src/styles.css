@@ -24,7 +24,7 @@ button { font: inherit; cursor: pointer; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: #0d0d0f; }
 .brand { font-weight: 900; letter-spacing: .25em; font-size: 15px; display: flex; align-items: center; gap: 10px; }
 .brand .thin { font-weight: 300; color: var(--muted); }
-.logo { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #1b1b1e; color: var(--accent); font-weight: 900; letter-spacing: 0; box-shadow: inset 0 -2px 0 #000; }
+.logo { width: 30px; height: 30px; display: block; }
 nav { display: flex; gap: 4px; flex: 1; }
 nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 6px; text-transform: uppercase; letter-spacing: .1em; font-size: 12px; font-weight: 700; }
 nav button:hover { color: var(--text); background: var(--panel); }

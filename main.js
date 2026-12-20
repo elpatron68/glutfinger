@@ -78,6 +78,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 680,
     backgroundColor: '#0a0a0b',
+    icon: path.join(__dirname, 'src', 'icon.png'), // Fenster/Taskleiste (v. a. Linux und npm start)
     title: 'Glutfinger',
     autoHideMenuBar: true,
     webPreferences: {

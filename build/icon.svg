@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Glutfinger: eine dunkle Tastenkappe, deren Tastmarke (wie auf F und J) glüht. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a2f"/>
+      <stop offset="1" stop-color="#0c0c0e"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26262b"/>
+      <stop offset="1" stop-color="#18181b"/>
+    </linearGradient>
+    <radialGradient id="heat" cx="512" cy="640" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5a1f" stop-opacity=".38"/>
+      <stop offset=".55" stop-color="#ff5a1f" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ember" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff5a1f"/>
+      <stop offset=".5" stop-color="#ffb020"/>
+      <stop offset="1" stop-color="#ff5a1f"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-200%" width="200%" height="500%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+
+  <!-- Kappe -->
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#body)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="183.5" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="3"/>
+
+  <!-- Oberseite (leicht eingesenkt) -->
+  <rect x="178" y="150" width="668" height="640" rx="132" fill="url(#face)"/>
+  <rect x="178" y="150" width="668" height="640" rx="132" fill="url(#heat)"/>
+  <rect x="179.5" y="151.5" width="665" height="637" rx="130.5" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="3"/>
+
+  <!-- Glühende Tastmarke -->
+  <rect x="372" y="590" width="280" height="56" rx="28" fill="#ff5a1f" opacity=".85" filter="url(#glow)"/>
+  <rect x="382" y="596" width="260" height="44" rx="22" fill="url(#ember)"/>
+  <rect x="402" y="600" width="220" height="10" rx="5" fill="#fff3d6" opacity=".55"/>
+</svg>
