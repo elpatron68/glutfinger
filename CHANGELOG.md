@@ -3,6 +3,14 @@
 Alle Änderungen pro Version / All notable changes per release.
 Dieser Abschnitt wird bei jedem Tag `v*` automatisch aus den Commit-Nachrichten erzeugt (`tools/changelog.mjs`).
 
+## [v0.1.6] – 2026-12-20
+
+- App-Icon: glühende Tastmarke auf dunkler Tastenkappe ([4707c6e](https://github.com/elpatron68/glutfinger/commit/4707c6e))
+- Create SECURITY.md for security policy ([9e2ebd3](https://github.com/elpatron68/glutfinger/commit/9e2ebd3))
+- App nur einmal startbar: zweiter Start holt das laufende Fenster nach vorn ([e5c0cc7](https://github.com/elpatron68/glutfinger/commit/e5c0cc7))
+
+[Alle Änderungen / Full diff](https://github.com/elpatron68/glutfinger/compare/v0.1.5...v0.1.6)
+
 ## [v0.1.5] – 2026-12-19
 
 - UI-Tests: Electron vor den Tests einmal laden (behebt ETXTBSY in der CI) ([128d926](https://github.com/elpatron68/glutfinger/commit/128d926))
