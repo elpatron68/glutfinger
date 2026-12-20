@@ -177,4 +177,4 @@ MIT – see [LICENSE](LICENSE).
 
 ## Privacy
 
-Glutfinger stores everything locally and sends no data – see [privacy.md](privacy.md).
+Glutfinger stores everything locally. Apart from an optional daily update check against GitHub, it sends nothing – see [privacy.md](privacy.md).

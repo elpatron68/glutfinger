@@ -49,7 +49,7 @@ function defaults() {
     achievements: {},
     streak: { last: null, count: 0 },
     gameHigh: 0,
-    settings: { led: true, fingerColors: true, sound: true, dailyGoal: 10, ghost: true },
+    settings: { led: true, fingerColors: true, sound: true, dailyGoal: 10, ghost: true, updateCheck: true },
     minutesToday: { date: today(), ms: 0 },
     keyDaily: {}, // 'YYYY-MM-DD' -> { char: [hits, misses, totalMs] }
     customTexts: [], // { id, title, text, pos }

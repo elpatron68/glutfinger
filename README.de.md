@@ -175,4 +175,4 @@ MIT – siehe [LICENSE](LICENSE).
 
 ## Datenschutz
 
-Glutfinger speichert alles lokal und sendet keine Daten – siehe [privacy.md](privacy.md#deutsch).
+Glutfinger speichert alles lokal. Außer einer abschaltbaren täglichen Update-Prüfung bei GitHub sendet die App nichts – siehe [privacy.md](privacy.md#deutsch).

@@ -1,5 +1,5 @@
 // Glutfinger – Electron main process
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -137,12 +137,42 @@ function createWindow() {
 
   // Open external links in the default browser
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https:\/\//i.test(url)) shell.openExternal(url); // nur Web-Links, keine Dateien oder Protokolle
     return { action: 'deny' };
   });
 
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 }
+
+// --- Update-Prüfung ----------------------------------------------------------------
+// Fragt nur die öffentliche GitHub-API nach dem neuesten Release (ohne Vorabversionen).
+// Es wird nichts heruntergeladen oder installiert; die Oberfläche zeigt nur einen Hinweis.
+const REPO = 'elpatron68/glutfinger';
+const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
+
+function parseVersion(v) {
+  return String(v || '').replace(/^v/, '').split(/[.+-]/).slice(0, 3).map((n) => parseInt(n, 10) || 0);
+}
+function isNewer(latest, current) {
+  const a = parseVersion(latest), b = parseVersion(current);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+
+ipcMain.handle('update:check', async () => {
+  const current = app.getVersion();
+  // Im Testbetrieb nie ins Netz gehen.
+  if (TEST_USER_DATA) return { current, latest: null, newer: false, url: RELEASES_PAGE, offline: true };
+  const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Glutfinger/${current}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`GitHub: HTTP ${res.status}`);
+  const rel = await res.json();
+  const latest = String(rel.tag_name || '').replace(/^v/, '');
+  const url = typeof rel.html_url === 'string' && rel.html_url.startsWith(`https://github.com/${REPO}/`) ? rel.html_url : RELEASES_PAGE;
+  return { current, latest, newer: isNewer(latest, current), url };
+});
 
 app.whenReady().then(() => {
   if (!IS_PRIMARY) return;
